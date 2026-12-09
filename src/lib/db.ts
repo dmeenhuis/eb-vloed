@@ -29,15 +29,27 @@ function promisify<T>(req: IDBRequest<T>): Promise<T> {
   })
 }
 
+const pending = new Set<Promise<unknown>>()
+
+/** Resolves once all writes that were started have finished (e.g. before reloading the app). */
+export async function whenIdle(): Promise<void> {
+  while (pending.size) await Promise.allSettled([...pending])
+}
+
 async function tx<T>(stores: string[], mode: IDBTransactionMode, fn: (t: IDBTransaction) => T): Promise<T> {
-  const db = await openDb()
-  return new Promise((resolve, reject) => {
-    const t = db.transaction(stores, mode)
-    const result = fn(t)
-    t.oncomplete = () => resolve(result)
-    t.onerror = () => reject(t.error)
-    t.onabort = () => reject(t.error)
-  })
+  const run = (async () => {
+    const db = await openDb()
+    return new Promise<T>((resolve, reject) => {
+      const t = db.transaction(stores, mode)
+      const result = fn(t)
+      t.oncomplete = () => resolve(result)
+      t.onerror = () => reject(t.error)
+      t.onabort = () => reject(t.error)
+    })
+  })()
+  pending.add(run)
+  run.finally(() => pending.delete(run)).catch(() => {})
+  return run
 }
 
 export async function loadAll(): Promise<{ entries: DayEntry[]; settings?: Partial<Settings> }> {
@@ -71,6 +83,9 @@ export const putEntries = (entries: DayEntry[]) =>
     const store = t.objectStore(ENTRIES)
     for (const e of entries) store.put(e)
   })
+
+/** Shown in the settings when the storage is persistent. */
+export const PERSISTED_NOTE: string = 'Permanente opslag is ingeschakeld: de browser ruimt je gegevens niet zomaar op.'
 
 export async function requestPersistence(): Promise<boolean | undefined> {
   if (!navigator.storage?.persist) return undefined

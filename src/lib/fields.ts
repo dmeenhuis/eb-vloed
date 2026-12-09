@@ -68,4 +68,6 @@ export const DEFAULT_SETTINGS: Settings = {
   lutealPhaseDays: 14,
   symptoms: DEFAULT_SYMPTOMS,
   customSymptoms: [],
+  reminder: { enabled: false, time: '21:00', days: [1, 2, 3, 4, 5, 6, 7] },
+  trackWeight: true,
 }

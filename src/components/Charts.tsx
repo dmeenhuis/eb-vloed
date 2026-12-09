@@ -1,26 +1,32 @@
 import type { ReactNode } from 'react'
 import { isBleeding, PHASES, SCORE_COLORS, SYMPTOM_COLORS } from '../lib/fields'
-import { shortDate, type Metric } from '../lib/metrics'
+import { shortDate, valueDomain, type Domain, type Metric } from '../lib/metrics'
 import type { DayCycleInfo } from '../lib/cycle'
 import type { DayEntry, ISODate } from '../lib/types'
 
 const W = 340
 const H = 170
-const PAD = { l: 20, r: 6, t: 8, b: 30 }
+const PAD = { l: 26, r: 6, t: 8, b: 30 }
 const PLOT_W = W - PAD.l - PAD.r
 const PLOT_H = H - PAD.t - PAD.b
 
-export const valueColor = (metric: Metric, v: number) => (metric.kind === 'score' ? SCORE_COLORS[v] : SYMPTOM_COLORS[v])
+export const valueColor = (metric: Metric, v: number) =>
+  metric.kind === 'score' ? SCORE_COLORS[v] : metric.kind === 'symptom' ? SYMPTOM_COLORS[v] : '#f43f5e'
 
-function YGrid({ metric }: { metric: Metric }) {
-  const y = (v: number) => PAD.t + (1 - (v - metric.min) / (metric.max - metric.min)) * PLOT_H
+const tickLabel = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1).replace('.', ','))
+
+const scaleY = (domain: Domain) => (v: number) => PAD.t + (1 - (v - domain.min) / (domain.max - domain.min)) * PLOT_H
+
+function YGrid({ domain }: { domain: Domain }) {
+  const y = scaleY(domain)
+  const count = Math.round((domain.max - domain.min) / domain.step) + 1
   return (
     <g>
-      {Array.from({ length: metric.max - metric.min + 1 }, (_, i) => metric.min + i).map((v) => (
+      {Array.from({ length: count }, (_, i) => Math.round((domain.min + i * domain.step) * 10) / 10).map((v) => (
         <g key={v}>
           <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeDasharray="3 3" />
           <text x={PAD.l - 6} y={y(v) + 3} textAnchor="end" fontSize="9" fill="var(--muted)">
-            {v}
+            {tickLabel(v)}
           </text>
         </g>
       ))}
@@ -50,11 +56,15 @@ export function TrendChart({
   const n = dates.length
   const step = PLOT_W / Math.max(n, 1)
   const x = (i: number) => PAD.l + (i + 0.5) * step
-  const y = (v: number) => PAD.t + (1 - (v - metric.min) / (metric.max - metric.min)) * PLOT_H
   const points = dates.flatMap((d, i) => {
     const v = metric.get(entries.get(d))
     return v === undefined ? [] : [{ i, v, d }]
   })
+  const domain = valueDomain(
+    metric,
+    points.map((p) => p.v),
+  )
+  const y = scaleY(domain)
   const path = points.map((p, k) => `${k ? 'L' : 'M'}${x(p.i).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' ')
   const ticks = n > 1 ? [0, Math.round((n - 1) / 3), Math.round(((n - 1) * 2) / 3), n - 1] : [0]
 
@@ -63,7 +73,7 @@ export function TrendChart({
       {dates.map((d, i) =>
         isBleeding(entries.get(d)?.bleeding) ? <rect key={d} x={PAD.l + i * step} y={PAD.t} width={step} height={PLOT_H} fill="#f43f5e" opacity={0.12} /> : null,
       )}
-      <YGrid metric={metric} />
+      <YGrid domain={domain} />
       {dates.map((d, i) => {
         const info = infoFor(d)
         return info ? <rect key={d} x={PAD.l + i * step} y={H - PAD.b + 6} width={step + 0.3} height={4} fill={PHASES[info.phase].color} opacity={0.8} /> : null
@@ -93,14 +103,16 @@ const SERIES_COLORS = ['#f43f5e', '#8b5cf6', '#14b8a6', '#f59e0b']
 export function CycleCompareChart({ series, metric, maxDay }: { series: CycleSeries[]; metric: Metric; maxDay: number }) {
   const step = PLOT_W / Math.max(maxDay, 1)
   const x = (day: number) => PAD.l + (day - 0.5) * step
-  const y = (v: number) => PAD.t + (1 - (v - metric.min) / (metric.max - metric.min)) * PLOT_H
-  const hasData = series.some((s) => s.values.some((v) => v !== undefined))
+  const values = series.flatMap((s) => s.values.filter((v): v is number => v !== undefined))
+  const domain = valueDomain(metric, values)
+  const y = scaleY(domain)
+  const hasData = values.length > 0
   const ticks = [1, ...Array.from({ length: Math.floor(maxDay / 7) }, (_, i) => (i + 1) * 7).filter((d) => d < maxDay - 2), maxDay]
 
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${metric.label} per cyclusdag`}>
-        <YGrid metric={metric} />
+        <YGrid domain={domain} />
         {ticks.map((d) => (
           <text key={d} x={x(d)} y={H - 10} fontSize="9" fill="var(--muted)" textAnchor="middle">
             {d}

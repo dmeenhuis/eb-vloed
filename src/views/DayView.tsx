@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Droplet, HardDrive, ListChecks, Pencil, Sparkles } from 'lucide-react'
 import { CycleCard } from '../components/CycleCard'
 import { DatePickerSheet } from '../components/DatePickerSheet'
 import { IOSInstallCard } from '../components/InstallCard'
 import { SymptomPicker } from '../components/SymptomPicker'
+import { WeightCard } from '../components/WeightCard'
 import { Button, Card, cx, Switch, useToast } from '../components/ui'
 import { addDays, diffDays, formatDayMonth, formatDayMonthYear, formatWeekday, relativeDayLabel } from '../lib/date'
 import { BLEEDING_OPTIONS, isBleeding, SCORE_COLORS, SCORES, SYMPTOM_COLORS } from '../lib/fields'
@@ -12,6 +13,7 @@ import { medStatus, medTaken } from '../lib/meds'
 import { dayPath, navigate } from '../lib/route'
 import { useStore } from '../lib/store'
 import { useBackup } from '../lib/useBackup'
+import { useSwipe } from '../lib/useSwipe'
 import type { Bleeding, DayEntry, ISODate, ScoreId } from '../lib/types'
 
 const SCORE_WORDS: Record<ScoreId, string[]> = {
@@ -21,34 +23,25 @@ const SCORE_WORDS: Record<ScoreId, string[]> = {
 }
 
 export function DayView({ date: requested }: { date?: ISODate }) {
-  const { today, entries, cycle, updateEntry } = useStore()
+  const { today, entries, cycle, settings, updateEntry } = useStore()
   const date = requested && requested <= today ? requested : today
   const entry = entries.get(date)
   const update = useCallback((fn: (e: DayEntry) => DayEntry) => updateEntry(date, fn), [date, updateEntry])
   const go = (d: ISODate) => navigate(d === today ? '/' : dayPath(d), true)
 
   // Swipe left/right to change day.
-  const touch = useRef<{ x: number; y: number } | null>(null)
-  const onTouchStart = (e: TouchEvent) => {
-    const target = e.target as HTMLElement
-    touch.current = target.closest('input, textarea, [role=dialog]') ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY }
-  }
-  const onTouchEnd = (e: TouchEvent) => {
-    if (!touch.current) return
-    const dx = e.changedTouches[0].clientX - touch.current.x
-    const dy = e.changedTouches[0].clientY - touch.current.y
-    touch.current = null
-    if (Math.abs(dx) < 80 || Math.abs(dy) > 50) return
-    if (dx > 0) go(addDays(date, -1))
-    else if (date < today) go(addDays(date, 1))
-  }
+  const swipe = useSwipe<HTMLDivElement>({
+    page: date,
+    onPrev: () => go(addDays(date, -1)),
+    onNext: date < today ? () => go(addDays(date, 1)) : undefined,
+  })
 
   const prev = entries.get(addDays(date, -1))
   const info = cycle.infoFor(date)
   const suggestStart = isBleeding(entry?.bleeding) && !entry?.periodStart && !isBleeding(prev?.bleeding) && (!info || info.cycleDay > 10)
 
   return (
-    <div className="space-y-4" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <div ref={swipe} className="space-y-4 touch-pan-y touch-pinch-zoom">
       <DayHeader date={date} today={today} onGo={go} />
       {date === today && <IOSInstallCard />}
       {date === today && <BackupReminder />}
@@ -96,7 +89,9 @@ export function DayView({ date: requested }: { date?: ISODate }) {
 
       <SymptomsCard entry={entry} update={update} />
 
-      <NotesCard key={date} date={date} initial={entry?.notes ?? ''} />
+      {(settings.trackWeight || entry?.weight !== undefined) && <WeightCard key={`weight-${date}`} date={date} />}
+
+      <NotesCard key={`notes-${date}`} date={date} initial={entry?.notes ?? ''} />
 
       <p className="pb-2 text-center text-xs text-muted">Alles wordt direct op dit apparaat opgeslagen.</p>
     </div>

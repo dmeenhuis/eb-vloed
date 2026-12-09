@@ -1,7 +1,8 @@
-import { useRef, useState, type TouchEvent } from 'react'
+import { useState } from 'react'
 import { formatDayMonth, fromISO, monthGrid } from '../lib/date'
 import { bleedingLevel, PHASES } from '../lib/fields'
 import { useStore } from '../lib/store'
+import { useSwipe } from '../lib/useSwipe'
 import type { ISODate } from '../lib/types'
 import { cx } from './ui'
 
@@ -34,25 +35,21 @@ export function MonthGrid({
   onSelect,
   selected,
   allowFuture = false,
+  hasNext = true,
 }: {
   month: Month
   onShift: (n: number) => void
   onSelect: (date: ISODate) => void
   selected?: ISODate
   allowFuture?: boolean
+  /** Whether swiping to the next month is possible. */
+  hasNext?: boolean
 }) {
-  const touch = useRef<number | null>(null)
-  const onTouchStart = (e: TouchEvent) => (touch.current = e.touches[0].clientX)
-  const onTouchEnd = (e: TouchEvent) => {
-    if (touch.current === null) return
-    const dx = e.changedTouches[0].clientX - touch.current
-    touch.current = null
-    if (Math.abs(dx) > 70) onShift(dx > 0 ? -1 : 1)
-  }
   const prefix = monthPrefix(month)
+  const swipe = useSwipe<HTMLDivElement>({ page: prefix, onPrev: () => onShift(-1), onNext: hasNext ? () => onShift(1) : undefined })
 
   return (
-    <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <div ref={swipe} className="touch-pan-y touch-pinch-zoom">
       <div className="mb-1 grid grid-cols-7 text-center text-[11px] font-semibold text-muted">
         {WEEKDAYS.map((d) => (
           <div key={d} className="py-1">

@@ -1,11 +1,13 @@
 import { CalendarDays, ChartLine, NotebookPen, Settings as SettingsIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { cx, FeedbackProvider, useToast } from './components/ui'
+import { UpdatePrompt } from './components/UpdatePrompt'
 import { DayView } from './views/DayView'
 import { CalendarView } from './views/CalendarView'
 import { OverviewView } from './views/OverviewView'
 import { SettingsView } from './views/SettingsView'
 import { StoreProvider, useStore } from './lib/store'
+import { syncReminder } from './lib/reminder'
 import { navigate, useRoute, type Route } from './lib/route'
 
 export default function App() {
@@ -26,8 +28,15 @@ function WithStore() {
 }
 
 function Shell() {
-  const { loaded, error } = useStore()
+  const { loaded, error, settings } = useStore()
   const route = useRoute()
+
+  // Keep the reminder on the push server in sync (at startup and after changes; debounced for e.g. the time picker).
+  useEffect(() => {
+    if (!loaded) return
+    const t = window.setTimeout(() => void syncReminder(settings.reminder), 600)
+    return () => window.clearTimeout(t)
+  }, [loaded, settings.reminder])
 
   return (
     <div className="mx-auto min-h-dvh max-w-md px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]">
@@ -41,6 +50,7 @@ function Shell() {
       ) : !loaded ? null : (
         <Screen route={route} />
       )}
+      <UpdatePrompt />
       <BottomNav route={route} />
     </div>
   )

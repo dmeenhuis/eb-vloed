@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { bleedingLevel, PHASES } from '../lib/fields'
 import { medTaken } from '../lib/meds'
 import { getMetrics } from '../lib/metrics'
+import { formatWeight } from '../lib/weight'
 import { dayPath, navigate } from '../lib/route'
 import { useStore } from '../lib/store'
 import type { DayEntry, ISODate } from '../lib/types'
@@ -13,7 +14,7 @@ const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', '
 
 interface Row {
   label: string
-  cell(date: ISODate, e?: DayEntry): { color?: string; text?: string } | undefined
+  cell(date: ISODate, e?: DayEntry): { color?: string; text?: string; small?: boolean } | undefined
 }
 
 export function Heatmap({ dates }: { dates: ISODate[] }) {
@@ -46,7 +47,9 @@ export function Heatmap({ dates }: { dates: ISODate[] }) {
         label: m.label,
         cell: (_, e) => {
           const v = m.get(e)
-          return v === undefined ? undefined : { color: valueColor(m, v), text: String(v) }
+          if (v === undefined) return undefined
+          if (m.kind === 'weight') return { color: '#fecdd3', text: formatWeight(v), small: true }
+          return { color: valueColor(m, v), text: String(v) }
         },
       }),
     ),
@@ -92,7 +95,7 @@ export function Heatmap({ dates }: { dates: ISODate[] }) {
                   return (
                     <span
                       key={r.label}
-                      className={cx('flex h-6 items-center justify-center rounded-md text-[10px] font-semibold', !c?.color && 'bg-sunken text-muted')}
+                      className={cx('flex h-6 items-center justify-center rounded-md font-semibold', c?.small ? 'text-[7.5px] tracking-tighter' : 'text-[10px]', !c?.color && 'bg-sunken text-muted')}
                       style={c?.color ? { background: c.color, color: '#2a1f24' } : undefined}
                     >
                       {c?.text}

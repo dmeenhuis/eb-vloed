@@ -6,6 +6,8 @@ import { Card, cx } from '../components/ui'
 import { addDays, diffDays, formatDayMonth, formatDayMonthShort } from '../lib/date'
 import { dateRange, getMetrics } from '../lib/metrics'
 import { useStore } from '../lib/store'
+import type { DayEntry } from '../lib/types'
+import { formatWeight, formatWeightDelta } from '../lib/weight'
 
 const RANGES = [
   { label: '30 d', days: 30 },
@@ -97,7 +99,8 @@ export function OverviewView() {
         </div>
         <TrendChart dates={trendDates} metric={metric} entries={entries} infoFor={cycle.infoFor} />
         <p className="mt-1 text-xs text-muted">
-          {metric.kind === 'score' ? '1 = heel laag/slecht · 5 = heel goed' : '0 = geen · 3 = ernstig'}. Roze achtergrond = menstruatie, gekleurde balk = fase.
+          {metric.kind === 'weight' ? weightSummary(trendDates, entries) : metric.kind === 'score' ? '1 = heel laag/slecht · 5 = heel goed.' : '0 = geen · 3 = ernstig.'}{' '}
+          Roze achtergrond = menstruatie, gekleurde balk = fase.
         </p>
       </Card>
 
@@ -140,6 +143,18 @@ export function OverviewView() {
       )}
     </div>
   )
+}
+
+function weightSummary(dates: string[], entries: Map<string, DayEntry>): string {
+  const weighed = dates.flatMap((d) => {
+    const w = entries.get(d)?.weight
+    return w === undefined ? [] : [{ date: d, weight: w }]
+  })
+  if (!weighed.length) return 'Nog geen gewicht ingevuld in deze periode.'
+  const first = weighed[0]
+  const last = weighed.at(-1)!
+  const delta = weighed.length > 1 ? ` · ${formatWeightDelta(last.weight - first.weight)} kg sinds ${formatDayMonthShort(first.date)}` : ''
+  return `Laatst: ${formatWeight(last.weight)} kg op ${formatDayMonthShort(last.date)}${delta}.`
 }
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {

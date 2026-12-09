@@ -10,6 +10,9 @@
     "deploy": "bash deploy.sh",
     "preview": "vite preview --host",
     "test": "vitest run",
+    "worker:dev": "pnpm --filter eb-en-vloed-push run dev",
+    "worker:deploy": "pnpm --filter eb-en-vloed-push run deploy",
+    "worker:test": "pnpm --filter eb-en-vloed-push run test",
     "typecheck": "tsc -b"
   },
   "dependencies": {

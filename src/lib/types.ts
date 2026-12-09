@@ -15,6 +15,8 @@ export interface DayEntry {
   /** Severity 0-3, keyed by symptom id (see symptoms.ts). */
   symptoms?: Partial<Record<string, number>>
   notes?: string
+  /** Body weight in kg. */
+  weight?: number
   updatedAt: number
 }
 
@@ -39,7 +41,17 @@ export interface Settings {
   /** Symptoms in the daily log, in display order. */
   symptoms: string[]
   customSymptoms: { id: string; label: string }[]
+  reminder: ReminderSettings
+  trackWeight: boolean
   lastBackupAt?: number
 }
 
 export type Phase = 'menstruatie' | 'folliculair' | 'ovulatie' | 'luteaal'
+
+export interface ReminderSettings {
+  enabled: boolean
+  /** Local time, "HH:MM". */
+  time: string
+  /** 1 = Monday … 7 = Sunday */
+  days: number[]
+}

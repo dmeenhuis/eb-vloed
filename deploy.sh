@@ -30,7 +30,21 @@ chmod 600 "$NETRC_FILE"
 
 echo "Uploading dist/ to ${FTP_HOST}${FTP_DIR} ..."
 
-find dist -type f | while read -r file; do
+if [[ ! -f dist/sw.js || ! -f dist/index.html ]]; then
+  echo "Error: dist/ is incomplete, run 'pnpm build' first" >&2
+  exit 1
+fi
+
+# Upload order matters: index.html and sw.js must never point to files that aren't on the server yet.
+# 1. everything else (hashed assets, icons, workbox runtime, push-sw.js), 2. index.html + manifest, 3. sw.js last.
+LAST_FILES=(dist/manifest.webmanifest dist/index.html dist/sw.js)
+
+{
+  find dist -type f ! -path dist/manifest.webmanifest ! -path dist/index.html ! -path dist/sw.js | sort
+  for file in "${LAST_FILES[@]}"; do
+    [[ -f "$file" ]] && echo "$file"
+  done
+} | while read -r file; do
   remote_path="${FTP_DIR}${file#dist}"
   remote_dir="$(dirname "$remote_path")/"
 

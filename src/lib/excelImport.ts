@@ -1,5 +1,6 @@
 import { unzipSync, strFromU8 } from 'fflate'
 import { isValidISO } from './date'
+import { parseWeight } from './weight'
 import type { Bleeding, DayEntry, ISODate, MedId, ScoreId } from './types'
 
 type Cell = string | number
@@ -10,6 +11,7 @@ type ColumnKey =
   | 'periodStart'
   | 'bleeding'
   | 'notes'
+  | 'weight'
   | `med:${MedId}`
   | `score:${ScoreId}`
   | `sym:${string}`
@@ -30,6 +32,7 @@ const COLUMN_MATCHERS: [RegExp, ColumnKey][] = [
   [/opvlieger|nachtzwet/, 'sym:opvliegers'],
   [/darm/, 'sym:darmklachten'],
   [/notitie|overige klachten/, 'notes'],
+  [/gewicht/, 'weight'],
 ]
 
 const BLEEDING_WORDS: Record<string, Bleeding> = {
@@ -170,8 +173,10 @@ export function parseWorkbook(data: Uint8Array, todayISO: ISODate): ExcelImportR
         }
         const notes = String(fields.get('notes') ?? '').trim()
         if (notes) e.notes = notes
+        const weight = parseWeight(String(fields.get('weight') ?? ''))
+        if (weight !== undefined) e.weight = weight
 
-        const hasData = e.periodStart || e.bleeding || e.meds || e.scores || e.symptoms || e.notes
+        const hasData = e.periodStart || e.bleeding || e.meds || e.scores || e.symptoms || e.notes || e.weight !== undefined
         if (!hasData) continue
         // The sheet is pre-filled ahead of time (e.g. medication); only take what already happened.
         if (date > todayISO) {

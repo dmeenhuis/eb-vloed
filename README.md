@@ -36,6 +36,46 @@ Works in Safari (and on iOS 16.4+ also in Chrome/Edge). Differences from Android
 - Backups and CSV exports use the share sheet ("Bewaar in Bestanden"), because downloads are unreliable in home screen apps.
 - Inputs use a 16px font size, otherwise Safari zooms in on focus.
 
+## Daily reminder (push notifications)
+
+Reminders are sent by a small Cloudflare Worker in [`worker/`](worker) (free plan is plenty). It only stores the push
+subscription, the reminder time, weekdays and time zone; no diary data. Every minute a cron trigger sends the reminders
+that are due. Without `VITE_PUSH_API_URL` the reminder settings are hidden.
+
+One-time setup:
+
+```sh
+cd worker
+npx wrangler login
+npx wrangler d1 create eb-en-vloed-push       # copy the database_id into wrangler.jsonc
+# In wrangler.jsonc, set ALLOWED_ORIGINS (where the app is hosted) and VAPID_SUBJECT (mailto: address).
+pnpm run vapid-keys                            # prints a key pair
+npx wrangler secret put VAPID_PUBLIC_KEY       # paste the public key
+npx wrangler secret put VAPID_PRIVATE_KEY      # paste the private key
+pnpm run db:migrate:remote
+cd .. && pnpm worker:deploy                    # prints the worker URL
+```
+
+Then set `VITE_PUSH_API_URL` in `.env` to the worker URL and rebuild/deploy the app.
+
+Local development: copy `worker/.dev.vars.example` to `worker/.dev.vars` (keys from `pnpm run vapid-keys`), run
+`pnpm run db:migrate:local` in `worker/`, then `pnpm worker:dev` and build the app with `VITE_PUSH_API_URL=http://127.0.0.1:8787`.
+Trigger the cron manually with `curl "http://127.0.0.1:8787/__scheduled?cron=*+*+*+*+*"`.
+
+Notes:
+- iPhone: only works in the app installed on the home screen (iOS 16.4+).
+- Reminders that are more than 2 hours late (e.g. after an outage) are skipped. Subscriptions that the push service
+  reports as gone (app removed, permission revoked) are deleted automatically.
+- The app re-syncs its subscription on every start, so a changed time zone, a restored backup or rotated VAPID keys
+  are picked up automatically.
+
+## Native apps
+
+The iOS and Android apps in [`../eb-vloed-native`](../eb-vloed-native) build this `src/` directly. They replace
+`lib/db.ts`, `lib/reminder.ts`, `lib/platform.ts`, `lib/backup.ts` (`saveFile`) and `components/UpdatePrompt.tsx`
+with native versions that must keep the same exports (their type check fails otherwise). `src/theme.css` is shared
+too; `src/index.css` only adds the Tailwind and font imports.
+
 ## How it works
 
 - **Daily log** (`src/views/DayView.tsx`): every tap is saved immediately. Medication is prefilled from the schedule
@@ -45,3 +85,6 @@ Works in Safari (and on iOS 16.4+ also in Chrome/Edge). Differences from Android
   `cycle length - luteal phase (14)`; for completed cycles the actual length is used.
 - **Storage** (`src/lib/db.ts`): IndexedDB, with a request for persistent storage. Backups (JSON) and a CSV export
   are in the settings. The app reminds you to make a backup every 14 days.
+- **Updates** (`src/components/UpdatePrompt.tsx`): the app checks for a new version when it comes back to the foreground
+  (at most every 30 s), every 15 minutes while open and when the connection returns. A new version waits until the
+  user taps "Vernieuwen"; pending writes are flushed before reloading.

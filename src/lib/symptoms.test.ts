@@ -136,6 +136,6 @@ describe('reported symptoms', () => {
       ['2026-11-20', { date: '2026-11-20', updatedAt: 0, symptoms: { opvliegers: 2, hoofdpijn: 1 } }],
     ])
     expect(reportedSymptoms(settings, entries)).toEqual(['migraine', 'hoofdpijn', 'opvliegers'])
-    expect(getMetrics(settings, entries).map((m) => m.id)).toEqual(['energie', 'stemming', 'slaap', 'migraine', 'hoofdpijn', 'opvliegers'])
+    expect(getMetrics(settings, entries).map((m) => m.id)).toEqual(['energie', 'stemming', 'slaap', 'migraine', 'hoofdpijn', 'opvliegers', 'gewicht'])
   })
 })

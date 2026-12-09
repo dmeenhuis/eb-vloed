@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, Download, FileSpreadsheet, FileUp, HardDrive, ListChecks, Minus, Plus, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
+import { Bell, BellOff, ChevronDown, Download, FileSpreadsheet, FileUp, HardDrive, ListChecks, Loader, Minus, Plus, Send, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
 import { InstallCard } from '../components/InstallCard'
 import { SymptomPicker } from '../components/SymptomPicker'
 import { Button, Card, cx, Switch, useConfirm, useToast } from '../components/ui'
 import { createCsv, parseBackup, saveFile } from '../lib/backup'
-import { addDays, formatDayMonth, formatDayMonthYear } from '../lib/date'
+import { addDays, formatDayMonth, formatDayMonthYear, formatWeekday, relativeDayLabel, toISO } from '../lib/date'
 import { DEFAULT_SETTINGS, PHASES } from '../lib/fields'
-import { isPersisted, requestPersistence } from '../lib/db'
+import { isPersisted, PERSISTED_NOTE, requestPersistence } from '../lib/db'
 import { medStatus } from '../lib/meds'
 import { useStore } from '../lib/store'
 import { symptomLabel } from '../lib/symptoms'
+import { REMINDER_NOTE, reminderSupport, requestReminderPermission, sendTestNotification, syncReminder, useReminderStatus } from '../lib/reminder'
 import { useBackup } from '../lib/useBackup'
 import type { MedSchedule, Settings } from '../lib/types'
 
@@ -20,10 +21,12 @@ export function SettingsView() {
       <InstallCard />
       <MedsSettings />
       <SymptomSettings />
+      <WeightSettings />
+      <ReminderSettings />
       <CycleSettings />
       <PhaseInfo />
       <DataSettings />
-      <p className="pb-2 text-center text-xs text-muted">Eb &amp; Vloed {__APP_VERSION__} · al je gegevens blijven op dit apparaat</p>
+      <BuildInfo />
     </div>
   )
 }
@@ -137,6 +140,175 @@ function SymptomSettings() {
         <ListChecks size={18} /> Klachten kiezen
       </Button>
       <SymptomPicker open={picking} onClose={() => setPicking(false)} />
+    </Card>
+  )
+}
+
+const buildDate = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+function BuildInfo() {
+  return (
+    <footer className="space-y-0.5 pb-2 text-center text-xs text-muted">
+      <p>Eb &amp; Vloed {__APP_VERSION__} · al je gegevens blijven op dit apparaat</p>
+      <p className="tabular-nums opacity-80">
+        Build {buildDate.format(new Date(__BUILD_DATE__)).replace('.', '')} · {__GIT_COMMIT__}
+      </p>
+    </footer>
+  )
+}
+
+function WeightSettings() {
+  const { settings, updateSettings } = useStore()
+  return (
+    <Card>
+      <label className="flex items-center justify-between gap-3">
+        <span>
+          <span className="block text-[15px] font-semibold">Gewicht bijhouden</span>
+          <span className="block text-xs text-muted">Een veld voor je gewicht in het dagboek en een grafiek in het overzicht</span>
+        </span>
+        <Switch label="Gewicht bijhouden" checked={settings.trackWeight} onChange={(trackWeight) => updateSettings((s) => ({ ...s, trackWeight }))} />
+      </label>
+    </Card>
+  )
+}
+
+const WEEKDAYS = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo']
+const timeFormat = new Intl.DateTimeFormat('nl-NL', { hour: '2-digit', minute: '2-digit' })
+
+function formatNextReminder(at: number, today: string): string {
+  const date = toISO(new Date(at))
+  const day =
+    date === addDays(today, 1) ? 'morgen' : (relativeDayLabel(date, today)?.toLowerCase() ?? `${formatWeekday(date).toLowerCase()} ${formatDayMonth(date)}`)
+  return `${day} om ${timeFormat.format(at)}`
+}
+
+function ReminderSettings() {
+  const { settings, updateSettings, today } = useStore()
+  const status = useReminderStatus()
+  const toast = useToast()
+  const [testing, setTesting] = useState(false)
+  const support = reminderSupport()
+  if (support === 'not-configured') return null
+
+  const reminder = settings.reminder
+  const set = (patch: Partial<Settings['reminder']>) => updateSettings((s) => ({ ...s, reminder: { ...s.reminder, ...patch } }))
+
+  async function toggle(on: boolean) {
+    if (on) {
+      // Must happen directly in the tap handler, otherwise browsers ignore the request.
+      const result = await requestReminderPermission()
+      if (result !== 'granted') {
+        toast(result === 'denied' ? 'Meldingen zijn geblokkeerd voor deze app.' : 'Geen toestemming voor meldingen gekregen.')
+        return
+      }
+    }
+    set({ enabled: on })
+  }
+
+  function toggleDay(day: number) {
+    const days = reminder.days.includes(day) ? reminder.days.filter((d) => d !== day) : [...reminder.days, day].sort()
+    if (days.length) set({ days })
+  }
+
+  async function test() {
+    setTesting(true)
+    try {
+      await sendTestNotification()
+      toast('Testmelding verstuurd')
+    } catch (e) {
+      toast((e as Error).message)
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  return (
+    <Card title="Herinnering">
+      <label className="flex items-center justify-between gap-3">
+        <span>
+          <span className="block text-sm font-semibold">Dagelijkse herinnering</span>
+          <span className="block text-xs text-muted">Een melding om je dagboek in te vullen</span>
+        </span>
+        {support === 'ok' && <Switch label="Dagelijkse herinnering" checked={reminder.enabled} onChange={(v) => void toggle(v)} />}
+      </label>
+
+      {support === 'ios-install' && (
+        <p className="mt-3 rounded-2xl bg-sunken p-3 text-sm text-muted">Op iPhone werken herinneringen alleen in de app op je beginscherm.</p>
+      )}
+      {support === 'unsupported' && (
+        <p className="mt-3 rounded-2xl bg-sunken p-3 text-sm text-muted">Deze browser ondersteunt geen meldingen. Gebruik Chrome op Android of Safari op iPhone.</p>
+      )}
+
+      {support === 'ok' && reminder.enabled && (
+        <div className="mt-4 space-y-3">
+          <Field label="Tijdstip">
+            <input
+              type="time"
+              value={reminder.time}
+              onChange={(e) => /^\d{2}:\d{2}$/.test(e.target.value) && set({ time: e.target.value })}
+              className="rounded-xl bg-sunken px-3 py-2 text-base outline-none focus:ring-2 focus:ring-rose-500/50"
+            />
+          </Field>
+          <div>
+            <span className="mb-1.5 block text-sm">Dagen</span>
+            <div className="grid grid-cols-7 gap-1">
+              {WEEKDAYS.map((label, i) => {
+                const day = i + 1
+                const on = reminder.days.includes(day)
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleDay(day)}
+                    className={cx('h-10 rounded-xl text-xs font-semibold transition', on ? 'bg-rose-500 text-white' : 'bg-sunken text-muted')}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2 rounded-2xl bg-sunken p-3 text-sm">
+            {status.state === 'active' && (
+              <>
+                <Bell size={18} className="mt-0.5 shrink-0 text-emerald-500" />
+                <span>Volgende herinnering: <b>{formatNextReminder(status.nextAt, today)}</b></span>
+              </>
+            )}
+            {(status.state === 'syncing' || status.state === 'off') && (
+              <>
+                <Loader size={18} className="mt-0.5 shrink-0 animate-spin text-muted" />
+                <span className="text-muted">Herinnering instellen…</span>
+              </>
+            )}
+            {status.state === 'blocked' && (
+              <>
+                <BellOff size={18} className="mt-0.5 shrink-0 text-amber-500" />
+                <span className="text-muted">Meldingen zijn uitgeschakeld voor deze app. Sta ze toe in de instellingen van je telefoon en open de app opnieuw.</span>
+              </>
+            )}
+            {status.state === 'error' && (
+              <>
+                <BellOff size={18} className="mt-0.5 shrink-0 text-red-500" />
+                <span className="flex-1 text-muted">
+                  Kon de herinnering niet instellen: {status.message}{' '}
+                  <button type="button" className="font-semibold text-rose-500" onClick={() => void syncReminder(reminder)}>
+                    Opnieuw proberen
+                  </button>
+                </span>
+              </>
+            )}
+          </div>
+
+          <Button className="w-full" onClick={() => void test()} disabled={testing || status.state !== 'active'}>
+            <Send size={16} /> Stuur testmelding
+          </Button>
+        </div>
+      )}
+
+      {support === 'ok' && <p className="mt-3 text-xs text-muted">{REMINDER_NOTE}</p>}
     </Card>
   )
 }
@@ -282,7 +454,7 @@ function DataSettings() {
           <p className="font-semibold">{entries.size} dagen opgeslagen op dit apparaat</p>
           <p className="text-xs text-muted">
             {persisted
-              ? 'Permanente opslag is ingeschakeld: de browser ruimt je gegevens niet zomaar op.'
+              ? PERSISTED_NOTE
               : 'Permanente opslag is (nog) niet toegestaan. Installeer de app op je startscherm en maak regelmatig een back-up.'}
             {' '}Laatste back-up: {daysSinceBackup === undefined ? 'nog nooit' : daysSinceBackup === 0 ? 'vandaag' : `${daysSinceBackup} dagen geleden`}.
           </p>

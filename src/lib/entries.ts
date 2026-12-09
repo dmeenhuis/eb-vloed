@@ -6,7 +6,7 @@ const hasValues = (o?: object) => !!o && Object.values(o).some((v) => v !== unde
 
 /** An entry is worth keeping if it holds anything besides the default medication schedule. */
 export function isMeaningful(e: DayEntry, meds: MedSchedule[]): boolean {
-  if (e.periodStart || e.bleeding || e.notes?.trim() || hasValues(e.scores) || hasValues(e.symptoms)) return true
+  if (e.periodStart || e.bleeding || e.notes?.trim() || e.weight !== undefined || hasValues(e.scores) || hasValues(e.symptoms)) return true
   const planned = scheduledMeds(meds, e.date)
   return Object.entries(e.meds ?? {}).some(([id, v]) => v !== undefined && v !== (planned[id as keyof typeof planned] ?? false))
 }
@@ -28,6 +28,7 @@ export function clean(e: DayEntry): DayEntry {
   const symptoms = strip(e.symptoms)
   if (symptoms) out.symptoms = symptoms
   if (e.notes?.trim()) out.notes = e.notes
+  if (typeof e.weight === 'number' && Number.isFinite(e.weight)) out.weight = e.weight
   return out
 }
 
@@ -59,5 +60,6 @@ export function normalizeSettings(s?: Partial<Settings>): Settings {
     meds,
     symptoms: Array.isArray(s?.symptoms) ? s.symptoms : DEFAULT_SETTINGS.symptoms,
     customSymptoms: Array.isArray(s?.customSymptoms) ? s.customSymptoms : [],
+    reminder: { ...DEFAULT_SETTINGS.reminder, ...s?.reminder },
   }
 }

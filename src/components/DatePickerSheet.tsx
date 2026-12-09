@@ -32,7 +32,7 @@ function PickerContent({ value, onSelect }: { value: ISODate; onSelect: (d: ISOD
           </button>
         </div>
       </div>
-      <MonthGrid month={month} onShift={(n) => (n < 0 || !atCurrentMonth) && shift(n)} onSelect={onSelect} selected={value} />
+      <MonthGrid month={month} onShift={shift} hasNext={!atCurrentMonth} onSelect={onSelect} selected={value} />
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Button onClick={() => onSelect(addDays(today, -1))}>Gisteren</Button>
         <Button variant="primary" onClick={() => onSelect(today)}>

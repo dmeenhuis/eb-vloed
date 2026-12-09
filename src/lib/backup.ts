@@ -4,6 +4,7 @@ import type { CycleModel } from './cycle'
 import { BLEEDING_OPTIONS, PHASES, SCORES } from './fields'
 import { reportedSymptoms } from './metrics'
 import { symptomLabel } from './symptoms'
+import { formatWeight } from './weight'
 import { medTaken } from './meds'
 import type { DayEntry, ISODate, Settings } from './types'
 
@@ -54,6 +55,7 @@ export function createCsv(entries: Map<ISODate, DayEntry>, settings: Settings, c
     ...meds.map((m) => `${m.name} gebruikt?`),
     ...SCORES.map((s) => `${s.label} (1-5)`),
     ...symptoms.map((id) => `${symptomLabel(id, settings)} (0-3)`),
+    'Gewicht (kg)',
     'Notities',
   ]
   const rows: string[][] = [header]
@@ -72,6 +74,7 @@ export function createCsv(entries: Map<ISODate, DayEntry>, settings: Settings, c
         ...meds.map((med) => (e ? (medTaken(med, d, e) ? 'Ja' : 'Nee') : '')),
         ...SCORES.map((s) => String(e?.scores?.[s.id] ?? '')),
         ...symptoms.map((id) => String(e?.symptoms?.[id] ?? '')),
+        e?.weight !== undefined ? formatWeight(e.weight) : '',
         e?.notes ?? '',
       ])
     }
