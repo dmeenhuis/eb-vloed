@@ -13,6 +13,7 @@ Requires Node 24 (`nvm use`) and pnpm (version pinned in `package.json`; `corepa
 pnpm install
 pnpm dev           # dev server, also reachable from a phone on the same network
 pnpm test          # unit tests (cycle logic, medication schedule, Excel import)
+pnpm check         # type check web, native and worker + all tests
 pnpm build         # type check + production bundle in dist/
 pnpm preview       # serve dist/ locally
 pnpm run deploy    # upload dist/ via FTP (see .env.sample); `pnpm deploy` is a built-in pnpm command
@@ -71,10 +72,13 @@ Notes:
 
 ## Native apps
 
-The iOS and Android apps in [`../eb-vloed-native`](../eb-vloed-native) build this `src/` directly. They replace
+The iOS and Android apps in [`native/`](native) (Capacitor) build this `src/` directly; see its README. They replace
 `lib/db.ts`, `lib/reminder.ts`, `lib/platform.ts`, `lib/backup.ts` (`saveFile`) and `components/UpdatePrompt.tsx`
 with native versions that must keep the same exports (their type check fails otherwise). `src/theme.css` is shared
 too; `src/index.css` only adds the Tailwind and font imports.
+
+Dependencies used by both (React, Tailwind, Vite, …) are versioned once in the `catalog` in `pnpm-workspace.yaml`.
+After changing the web app, run `pnpm check` (type checks of all packages and all tests) and `pnpm native:sync`.
 
 ## How it works
 

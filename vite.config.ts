@@ -55,7 +55,7 @@ export default defineConfig({
   ],
   test: {
     environment: 'jsdom',
-    // The push worker has its own tests (pnpm --filter eb-en-vloed-push test).
-    exclude: ['**/node_modules/**', 'worker/**'],
+    // The push worker has its own tests (pnpm worker:test); native/ is the Capacitor app.
+    exclude: ['**/node_modules/**', 'worker/**', 'native/**'],
   },
 })

@@ -13,28 +13,34 @@
     "worker:dev": "pnpm --filter eb-en-vloed-push run dev",
     "worker:deploy": "pnpm --filter eb-en-vloed-push run deploy",
     "worker:test": "pnpm --filter eb-en-vloed-push run test",
-    "typecheck": "tsc -b"
+    "native:sync": "pnpm --filter eb-en-vloed-native run sync",
+    "native:ios": "pnpm --filter eb-en-vloed-native run ios",
+    "native:android": "pnpm --filter eb-en-vloed-native run android",
+    "native:run:ios": "pnpm --filter eb-en-vloed-native run run:ios",
+    "native:run:android": "pnpm --filter eb-en-vloed-native run run:android",
+    "typecheck": "tsc -b",
+    "check": "pnpm -r --include-workspace-root run typecheck && pnpm test && pnpm worker:test"
   },
   "dependencies": {
-    "@fontsource-variable/dm-sans": "^5.3.0",
-    "fflate": "^0.8.3",
-    "lucide-react": "^1.79.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
+    "@fontsource-variable/dm-sans": "catalog:",
+    "fflate": "catalog:",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "workbox-window": "^7.4.1"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "@vite-pwa/assets-generator": "^2.0.0",
-    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-react": "catalog:",
     "jsdom": "^31.0.1",
-    "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.8",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.1"
+    "vitest": "catalog:"
   }
 }
