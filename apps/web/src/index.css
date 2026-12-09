@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/dm-sans';
+@import '@eb-en-vloed/app/theme.css';
+
+/* The screens live in the shared package. */
+@source '../../../packages/app/src';

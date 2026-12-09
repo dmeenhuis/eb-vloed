@@ -1,12 +1,12 @@
 packages:
-  - worker
-  - native
+  - apps/*
+  - packages/*
 allowBuilds:
   esbuild: true
   workerd: true
   sharp: true
-# Versions shared by the web app, the native app (which builds the same src/) and the worker. The native app must use
-# exactly the same React, Tailwind, etc. as the web app, so they are defined once here.
+# Versions shared by the packages. The web and native apps both bundle packages/app, so they must use exactly the
+# same React, Tailwind, etc.; defining them once here guarantees that.
 catalog:
   '@fontsource-variable/dm-sans': ^5.3.0
   fflate: ^0.8.3

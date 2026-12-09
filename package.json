@@ -1,15 +1,14 @@
 {
   "name": "eb-en-vloed",
   "private": true,
-  "version": "1.0.0",
   "type": "module",
   "packageManager": "pnpm@12.5.1",
   "scripts": {
-    "dev": "vite --host",
-    "build": "tsc -b && vite build",
-    "deploy": "bash deploy.sh",
-    "preview": "vite preview --host",
-    "test": "vitest run",
+    "dev": "pnpm --filter eb-en-vloed-web run dev",
+    "build": "pnpm --filter eb-en-vloed-web run build",
+    "preview": "pnpm --filter eb-en-vloed-web run preview",
+    "deploy": "pnpm --filter eb-en-vloed-web run deploy",
+    "test": "pnpm --filter @eb-en-vloed/app run test",
     "worker:dev": "pnpm --filter eb-en-vloed-push run dev",
     "worker:deploy": "pnpm --filter eb-en-vloed-push run deploy",
     "worker:test": "pnpm --filter eb-en-vloed-push run test",
@@ -18,29 +17,7 @@
     "native:android": "pnpm --filter eb-en-vloed-native run android",
     "native:run:ios": "pnpm --filter eb-en-vloed-native run run:ios",
     "native:run:android": "pnpm --filter eb-en-vloed-native run run:android",
-    "typecheck": "tsc -b",
-    "check": "pnpm -r --include-workspace-root run typecheck && pnpm test && pnpm worker:test"
-  },
-  "dependencies": {
-    "@fontsource-variable/dm-sans": "catalog:",
-    "fflate": "catalog:",
-    "lucide-react": "catalog:",
-    "react": "catalog:",
-    "react-dom": "catalog:",
-    "workbox-window": "^7.4.1"
-  },
-  "devDependencies": {
-    "@tailwindcss/vite": "catalog:",
-    "@types/node": "catalog:",
-    "@types/react": "catalog:",
-    "@types/react-dom": "catalog:",
-    "@vite-pwa/assets-generator": "^2.0.0",
-    "@vitejs/plugin-react": "catalog:",
-    "jsdom": "^31.0.1",
-    "tailwindcss": "catalog:",
-    "typescript": "catalog:",
-    "vite": "catalog:",
-    "vite-plugin-pwa": "^2.0.0",
-    "vitest": "catalog:"
+    "typecheck": "pnpm -r run typecheck",
+    "check": "pnpm -r run typecheck && pnpm -r run test"
   }
 }

@@ -1,6 +1,0 @@
-@import 'tailwindcss';
-@import '@fontsource-variable/dm-sans';
-/* Separate file so the native app (native/) can reuse the theme with its own Tailwind setup. */
-@import './theme.css';
-
-@source not '../native';
