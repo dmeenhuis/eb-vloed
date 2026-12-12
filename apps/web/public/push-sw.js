@@ -5,7 +5,7 @@ self.addEventListener('push', (event) => {
   try {
     data = event.data ? event.data.json() : {}
   } catch {
-    // Not JSON: fall back to the default reminder text.
+    // Not JSON: fall back to the default reminder text (the worker always sends the text in the user's language).
   }
   event.waitUntil(
     self.registration.showNotification(data.title || 'Eb & Vloed', {
@@ -13,7 +13,7 @@ self.addEventListener('push', (event) => {
       icon: 'pwa-192x192.png',
       badge: 'notification-badge.png',
       tag: data.tag || 'daily-reminder',
-      lang: 'nl',
+      lang: data.lang || 'nl',
       data: { url: data.url || './#/' },
     }),
   )

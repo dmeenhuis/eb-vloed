@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Check, Minus, Plus, Scale } from 'lucide-react'
 import { formatDayMonth } from '../lib/date'
 import { useStore } from '../lib/store'
@@ -8,6 +9,7 @@ import { Card, cx } from './ui'
 
 /** Weight in kg. Optional on any day; −/+ start from the previous weighing, so a small change takes two taps. */
 export function WeightCard({ date }: { date: ISODate }) {
+  const { t } = useTranslation()
   const { entries, updateEntry } = useStore()
   const saved = entries.get(date)?.weight
   const previous = previousWeight(entries, date)
@@ -50,7 +52,7 @@ export function WeightCard({ date }: { date: ISODate }) {
     <Card
       title={
         <span className="flex items-center gap-2">
-          Gewicht
+          {t('weight')}
           {saved !== undefined && (
             <span className="animate-pop grid size-5 place-items-center rounded-full bg-emerald-500 text-white">
               <Check size={13} strokeWidth={3} />
@@ -61,7 +63,7 @@ export function WeightCard({ date }: { date: ISODate }) {
       action={<Scale size={18} className="text-muted" />}
     >
       <div className="flex items-center gap-2">
-        <button type="button" className={btn} onClick={() => step(-1)} disabled={base === undefined} aria-label="0,1 kg minder">
+        <button type="button" className={btn} onClick={() => step(-1)} disabled={base === undefined} aria-label={t('weightCard.less', { step: formatWeight(0.1) })}>
           <Minus size={20} />
         </button>
         <label
@@ -86,24 +88,24 @@ export function WeightCard({ date }: { date: ISODate }) {
             inputMode="decimal"
             enterKeyHint="done"
             autoComplete="off"
-            placeholder={previous ? formatWeight(previous.weight) : '0,0'}
-            aria-label="Gewicht in kilogram"
+            placeholder={formatWeight(previous?.weight ?? 0)}
+            aria-label={t('weightCard.inputLabel')}
             aria-invalid={invalid}
             className="w-24 min-w-0 bg-transparent text-right text-2xl font-semibold tabular-nums outline-none placeholder:text-muted/50"
           />
           <span className="text-base font-medium text-muted">kg</span>
         </label>
-        <button type="button" className={btn} onClick={() => step(1)} disabled={base === undefined} aria-label="0,1 kg meer">
+        <button type="button" className={btn} onClick={() => step(1)} disabled={base === undefined} aria-label={t('weightCard.more', { step: formatWeight(0.1) })}>
           <Plus size={20} />
         </button>
       </div>
       <p className={cx('mt-2 text-center text-xs', invalid ? 'text-red-600 dark:text-red-400' : 'text-muted')}>
         {invalid
-          ? 'Vul een gewicht in tussen 20 en 350 kg, bijv. 68,4'
+          ? t('weightCard.invalid', { example: formatWeight(68.4) })
           : previous
-            ? `Vorige keer ${formatWeight(previous.weight)} kg op ${formatDayMonth(previous.date)}` +
+            ? t('weightCard.previous', { weight: formatWeight(previous.weight), date: formatDayMonth(previous.date) }) +
               (current !== undefined ? ` · ${formatWeightDelta(current - previous.weight)} kg` : '')
-            : 'Niet verplicht: vul het in op de dagen dat je je weegt.'}
+            : t('weightCard.optional')}
       </p>
     </Card>
   )

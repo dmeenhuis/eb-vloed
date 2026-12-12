@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { i18n } from '../i18n'
 import { buildCycleModel, type CycleModel } from './cycle'
 import { today as getToday } from './date'
 import { clean, isMeaningful, mergeEntry, normalizeSettings } from './entries'
@@ -16,7 +17,7 @@ interface Store {
   updateEntry(date: ISODate, update: (e: DayEntry) => DayEntry): void
   updateSettings(update: (s: Settings) => Settings): void
   mergeEntries(entries: DayEntry[]): Promise<void>
-  replaceAll(entries: DayEntry[], settings: Settings): Promise<void>
+  replaceAll(entries: DayEntry[], settings?: Partial<Settings>): Promise<void>
 }
 
 const StoreContext = createContext<Store | null>(null)
@@ -58,15 +59,18 @@ export function StoreProvider({ children, onError }: { children: ReactNode; onEr
   useEffect(() => {
     db.loadAll()
       .then(({ entries, settings }) => {
+        const normalized = normalizeSettings(settings, entries.length > 0)
         setEntries(new Map(entries.map((e) => [e.date, e])))
-        setSettings(normalizeSettings(settings))
+        setSettings(normalized)
         setLoaded(true)
+        // Store settings from an older version (or the implied ones of the first version) in the current format once.
+        if ((settings || entries.length) && settings?.version !== normalized.version) void db.putSettings(normalized).catch(() => {})
         void db.requestPersistence()
       })
       .catch((e) => setError(String(e?.message ?? e)))
   }, [db])
 
-  const persistFailed = useCallback((e: unknown) => onError(`Opslaan mislukt: ${String((e as Error)?.message ?? e)}`), [onError])
+  const persistFailed = useCallback((e: unknown) => onError(i18n.t('app.saveFailed', { details: String((e as Error)?.message ?? e) })), [onError])
 
   const updateEntry = useCallback(
     (date: ISODate, update: (e: DayEntry) => DayEntry) => {
@@ -113,8 +117,8 @@ export function StoreProvider({ children, onError }: { children: ReactNode; onEr
     setEntries(map)
   }, [db])
 
-  const replaceAll = useCallback(async (all: DayEntry[], s: Settings) => {
-    const normalized = normalizeSettings(s)
+  const replaceAll = useCallback(async (all: DayEntry[], s?: Partial<Settings>) => {
+    const normalized = normalizeSettings(s, all.length > 0)
     const cleaned = all.map(clean)
     await db.replaceAll(cleaned, normalized)
     const map = new Map(cleaned.map((e) => [e.date, e]))

@@ -56,3 +56,14 @@ describe('buildCycleModel', () => {
     expect(late.stats.nextPeriod).toBe('2026-12-11')
   })
 })
+
+describe('not tracking the cycle', () => {
+  it('has no cycles, phases or predictions, even with period starts in the data', () => {
+    const byDate = new Map([entry('2026-10-16', { periodStart: true }), entry('2026-11-10', { periodStart: true, bleeding: 'hevig' })])
+    const model = buildCycleModel(byDate, { ...DEFAULT_SETTINGS, trackCycle: false }, '2026-11-25')
+    expect(model.cycles).toEqual([])
+    expect(model.infoFor('2026-11-20')).toBeNull()
+    expect(model.stats.nextPeriod).toBeUndefined()
+    expect(model.isPredictedPeriod('2026-12-05')).toBe(false)
+  })
+})

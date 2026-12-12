@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
-import { cx } from '@eb-en-vloed/app'
+import { cx, useTranslation } from '@eb-en-vloed/app'
 import { whenIdle } from './storage'
 
 /** While the app is open (browsers only check by themselves on a fresh page load). */
@@ -17,6 +17,7 @@ export function UpdatePrompt() {
   const lastCheck = useRef(Date.now())
   const [hidden, setHidden] = useState(false)
   const [updating, setUpdating] = useState(false)
+  const { t } = useTranslation('web')
 
   const {
     needRefresh: [needRefresh],
@@ -62,13 +63,13 @@ export function UpdatePrompt() {
         <div className="flex items-start gap-3">
           <Sparkles size={20} className="mt-0.5 shrink-0 text-rose-400" />
           <div className="min-w-0 flex-1 text-sm leading-snug">
-            <p className="font-semibold">Nieuwe versie beschikbaar</p>
-            <p className="text-xs opacity-75">Vernieuw om de nieuwste versie te gebruiken.</p>
+            <p className="font-semibold">{t('update.title')}</p>
+            <p className="text-xs opacity-75">{t('update.body')}</p>
           </div>
         </div>
         <div className="mt-3 flex justify-end gap-2">
           <button type="button" onClick={() => setHidden(true)} className="rounded-2xl px-4 py-2 text-sm font-semibold opacity-75">
-            Later
+            {t('update.later')}
           </button>
           <button
             type="button"
@@ -76,7 +77,7 @@ export function UpdatePrompt() {
             disabled={updating}
             className={cx('rounded-2xl bg-rose-500 px-4 py-2 text-sm font-semibold text-white', updating && 'opacity-60')}
           >
-            {updating ? 'Bezig…' : 'Vernieuwen'}
+            {updating ? t('update.busy') : t('update.reload')}
           </button>
         </div>
       </div>

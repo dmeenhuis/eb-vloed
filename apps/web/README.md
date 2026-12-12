@@ -35,7 +35,7 @@ original name, `cyclusdagboek`, so existing data is kept.
 ## Daily reminder (push notifications)
 
 Reminders are sent by a small Cloudflare Worker in [`apps/worker`](../worker) (free plan is plenty). It only stores the
-push subscription, the reminder time, weekdays and time zone; no diary data. Every minute a cron trigger sends the
+push subscription, the reminder time, weekdays, time zone and language (of the notification text); no diary data. Every minute a cron trigger sends the
 reminders that are due. Without `VITE_PUSH_API_URL` the reminder settings are hidden. (The native apps don't use the
 worker: they schedule local notifications.)
 
@@ -59,6 +59,10 @@ Local development: copy `apps/worker/.dev.vars.example` to `apps/worker/.dev.var
 run `pnpm run db:migrate:local` in `apps/worker`, then `pnpm worker:dev` and build the app with
 `VITE_PUSH_API_URL=http://127.0.0.1:8787`. Trigger the cron manually with
 `curl "http://127.0.0.1:8787/__scheduled?cron=*+*+*+*+*"`.
+
+Updating an existing worker: apply new migrations first (`pnpm run db:migrate:remote`), then `pnpm run deploy`. For
+example `0002_lang.sql` adds the language column the new code writes to; existing subscriptions default to Dutch until
+the app re-syncs them (on its next start).
 
 Notes:
 - iPhone: only works in the app installed on the home screen (iOS 16.4+).

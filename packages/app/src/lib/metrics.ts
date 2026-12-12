@@ -1,5 +1,6 @@
+import { i18n } from '../i18n'
 import { addDays, diffDays, formatDayMonthShort } from './date'
-import { SCORES } from './fields'
+import { SCORE_IDS, scoreLabel } from './fields'
 import { symptomLabel } from './symptoms'
 import { hasWeightData } from './weight'
 import type { DayEntry, ISODate, Settings } from './types'
@@ -22,12 +23,21 @@ export function reportedSymptoms(settings: Settings, entries: Map<ISODate, DayEn
   return [...settings.symptoms, ...extra]
 }
 
-export const WEIGHT_METRIC: Metric = { id: 'gewicht', label: 'Gewicht', kind: 'weight', min: 0, max: 0, get: (e) => e?.weight }
+export const WEIGHT_METRIC: Metric = {
+  id: 'gewicht',
+  get label() {
+    return i18n.t('weight')
+  },
+  kind: 'weight',
+  min: 0,
+  max: 0,
+  get: (e) => e?.weight,
+}
 
 export function getMetrics(settings: Settings, entries: Map<ISODate, DayEntry>): Metric[] {
   const weight = settings.trackWeight || hasWeightData(entries) ? [WEIGHT_METRIC] : []
   return [
-    ...SCORES.map((s): Metric => ({ id: s.id, label: s.label, kind: 'score', min: 1, max: 5, get: (e) => e?.scores?.[s.id] })),
+    ...SCORE_IDS.map((id): Metric => ({ id, label: scoreLabel(id), kind: 'score', min: 1, max: 5, get: (e) => e?.scores?.[id] })),
     ...reportedSymptoms(settings, entries).map(
       (id): Metric => ({ id, label: symptomLabel(id, settings), kind: 'symptom', min: 0, max: 3, get: (e) => e?.symptoms?.[id] }),
     ),

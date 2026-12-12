@@ -1,0 +1,33 @@
+{
+  "storage": {
+    "persistedNote": "Permanente opslag is ingeschakeld: de browser ruimt je gegevens niet zomaar op."
+  },
+  "reminders": {
+    "note": "De melding wordt verstuurd door een kleine server. Die kent alleen het tijdstip, je tijdzone, je taal en een anonieme push-sleutel; je dagboek blijft op dit apparaat.",
+    "errors": {
+      "noServiceWorker": "De service worker is niet actief. Herinneringen werken alleen in de gebouwde app.",
+      "offline": "Geen internetverbinding.",
+      "notActive": "Herinnering is nog niet actief.",
+      "rejected": "De pushdienst weigerde de melding ({{status}}).",
+      "unknown": "onbekend"
+    }
+  },
+  "install": {
+    "prompt": "Installeer de app op je startscherm, dan open je hem met één tik en blijven je gegevens beter bewaard.",
+    "button": "Installeer",
+    "iosTitle": "Zet de app op je beginscherm",
+    "tap": "1. Tik op",
+    "share": "Deel",
+    "choose": "2. Kies",
+    "addToHome": "Zet op beginscherm",
+    "open": "3. Open de app voortaan via het icoon",
+    "why": "Doe dit vóórdat je gaat invullen: op iPhone heeft de app op je beginscherm een eigen opslag, los van Safari. Gegevens in Safari zelf kunnen na een week zonder gebruik worden gewist."
+  },
+  "update": {
+    "title": "Nieuwe versie beschikbaar",
+    "body": "Vernieuw om de nieuwste versie te gebruiken.",
+    "later": "Later",
+    "reload": "Vernieuwen",
+    "busy": "Bezig…"
+  }
+}

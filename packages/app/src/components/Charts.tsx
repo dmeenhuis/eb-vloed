@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
-import { isBleeding, PHASES, SCORE_COLORS, SYMPTOM_COLORS } from '../lib/fields'
+import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../lib/date'
+import { isBleeding, phaseInfo, SCORE_COLORS, SYMPTOM_COLORS } from '../lib/fields'
 import { shortDate, valueDomain, type Domain, type Metric } from '../lib/metrics'
 import type { DayCycleInfo } from '../lib/cycle'
 import type { DayEntry, ISODate } from '../lib/types'
@@ -13,7 +15,7 @@ const PLOT_H = H - PAD.t - PAD.b
 export const valueColor = (metric: Metric, v: number) =>
   metric.kind === 'score' ? SCORE_COLORS[v] : metric.kind === 'symptom' ? SYMPTOM_COLORS[v] : '#f43f5e'
 
-const tickLabel = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1).replace('.', ','))
+const tickLabel = (v: number) => formatNumber(v)
 
 const scaleY = (domain: Domain) => (v: number) => PAD.t + (1 - (v - domain.min) / (domain.max - domain.min)) * PLOT_H
 
@@ -53,6 +55,7 @@ export function TrendChart({
   entries: Map<ISODate, DayEntry>
   infoFor: (d: ISODate) => DayCycleInfo | null
 }) {
+  const { t } = useTranslation()
   const n = dates.length
   const step = PLOT_W / Math.max(n, 1)
   const x = (i: number) => PAD.l + (i + 0.5) * step
@@ -69,14 +72,14 @@ export function TrendChart({
   const ticks = n > 1 ? [0, Math.round((n - 1) / 3), Math.round(((n - 1) * 2) / 3), n - 1] : [0]
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${metric.label} over tijd`}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={t('charts.overTime', { label: metric.label })}>
       {dates.map((d, i) =>
         isBleeding(entries.get(d)?.bleeding) ? <rect key={d} x={PAD.l + i * step} y={PAD.t} width={step} height={PLOT_H} fill="#f43f5e" opacity={0.12} /> : null,
       )}
       <YGrid domain={domain} />
       {dates.map((d, i) => {
         const info = infoFor(d)
-        return info ? <rect key={d} x={PAD.l + i * step} y={H - PAD.b + 6} width={step + 0.3} height={4} fill={PHASES[info.phase].color} opacity={0.8} /> : null
+        return info ? <rect key={d} x={PAD.l + i * step} y={H - PAD.b + 6} width={step + 0.3} height={4} fill={phaseInfo(info.phase).color} opacity={0.8} /> : null
       })}
       {[...new Set(ticks)].map((i) => (
         <text key={i} x={x(i)} y={H - 6} fontSize="9" fill="var(--muted)" textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}>
@@ -87,7 +90,7 @@ export function TrendChart({
       {points.map((p) => (
         <circle key={p.d} cx={x(p.i)} cy={y(p.v)} r={n > 120 ? 2.5 : 4} fill={valueColor(metric, p.v)} stroke="var(--card)" strokeWidth={1.5} />
       ))}
-      {!points.length && <Empty>Nog geen gegevens in deze periode</Empty>}
+      {!points.length && <Empty>{t('charts.noDataInPeriod')}</Empty>}
     </svg>
   )
 }
@@ -101,6 +104,7 @@ export interface CycleSeries {
 const SERIES_COLORS = ['#f43f5e', '#8b5cf6', '#14b8a6', '#f59e0b']
 
 export function CycleCompareChart({ series, metric, maxDay }: { series: CycleSeries[]; metric: Metric; maxDay: number }) {
+  const { t } = useTranslation()
   const step = PLOT_W / Math.max(maxDay, 1)
   const x = (day: number) => PAD.l + (day - 0.5) * step
   const values = series.flatMap((s) => s.values.filter((v): v is number => v !== undefined))
@@ -111,7 +115,7 @@ export function CycleCompareChart({ series, metric, maxDay }: { series: CycleSer
 
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${metric.label} per cyclusdag`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={t('charts.perCycleDay', { label: metric.label })}>
         <YGrid domain={domain} />
         {ticks.map((d) => (
           <text key={d} x={x(d)} y={H - 10} fontSize="9" fill="var(--muted)" textAnchor="middle">
@@ -119,7 +123,7 @@ export function CycleCompareChart({ series, metric, maxDay }: { series: CycleSer
           </text>
         ))}
         <text x={W - PAD.r} y={H - 0.5} fontSize="8" fill="var(--muted)" textAnchor="end">
-          cyclusdag
+          {t('charts.cycleDay')}
         </text>
         {series.map((s, si) => {
           const color = SERIES_COLORS[si % SERIES_COLORS.length]
@@ -134,13 +138,13 @@ export function CycleCompareChart({ series, metric, maxDay }: { series: CycleSer
             </g>
           )
         })}
-        {!hasData && <Empty>Nog geen gegevens</Empty>}
+        {!hasData && <Empty>{t('charts.noData')}</Empty>}
       </svg>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         {series.map((s, si) => (
           <span key={s.start} className="flex items-center gap-1.5">
             <span className="h-1 w-4 rounded-full" style={{ background: SERIES_COLORS[si % SERIES_COLORS.length] }} />
-            {s.current ? 'Huidige cyclus' : `Vanaf ${shortDate(s.start)}`}
+            {s.current ? t('charts.currentCycle') : t('charts.from', { date: shortDate(s.start) })}
           </span>
         ))}
       </div>

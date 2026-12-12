@@ -1,0 +1,15 @@
+{
+  "storage": {
+    "persistedNote": "Your data is in the app's database on this device; the system won't simply clear it."
+  },
+  "reminders": {
+    "note": "The reminder is scheduled by your phone itself. No server is involved and your diary stays on this device.",
+    "body": "How was your day? Take a moment to fill in your diary.",
+    "test": "Test notification: your reminders work!",
+    "channelName": "Daily reminder",
+    "channelDescription": "A notification to fill in your diary"
+  },
+  "splash": {
+    "tagline": "Your cycle, day by day"
+  }
+}

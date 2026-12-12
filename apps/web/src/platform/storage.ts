@@ -1,4 +1,4 @@
-import type { DayEntry, Settings, Storage } from '@eb-en-vloed/app'
+import { i18n, type DayEntry, type Settings, type Storage } from '@eb-en-vloed/app'
 
 // Original app name, kept so existing data is not lost.
 const DB_NAME = 'cyclusdagboek'
@@ -84,8 +84,6 @@ const putEntries = (entries: DayEntry[]) =>
     for (const e of entries) store.put(e)
   })
 
-/** Shown in the settings when the storage is persistent. */
-const PERSISTED_NOTE = 'Permanente opslag is ingeschakeld: de browser ruimt je gegevens niet zomaar op.'
 
 async function requestPersistence(): Promise<boolean | undefined> {
   if (!navigator.storage?.persist) return undefined
@@ -107,5 +105,5 @@ export const storage: Storage = {
   replaceAll,
   requestPersistence,
   isPersisted,
-  persistedNote: PERSISTED_NOTE,
+  persistedNote: () => i18n.t('web:storage.persistedNote'),
 }

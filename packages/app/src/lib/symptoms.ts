@@ -1,3 +1,4 @@
+import { i18n } from '../i18n'
 import type { Settings } from './types'
 
 export interface SymptomDef {
@@ -6,89 +7,88 @@ export interface SymptomDef {
   category: string
 }
 
-export const SYMPTOM_CATEGORIES: { id: string; label: string; hint?: string }[] = [
-  { id: 'opvliegers', label: 'Opvliegers & hart' },
-  { id: 'stemming', label: 'Stemming & denken' },
-  { id: 'slaap', label: 'Slaap & energie' },
-  { id: 'hoofd', label: 'Hoofd & zenuwen' },
-  { id: 'zintuigen', label: 'Ogen, oren & mond' },
-  { id: 'spieren', label: 'Spieren & gewrichten' },
-  { id: 'maag', label: 'Maag & darmen' },
-  { id: 'huid', label: 'Huid & haar' },
-  { id: 'urogenitaal', label: 'Blaas, vagina & seksualiteit' },
-  { id: 'lichaam', label: 'Cyclus, borsten & lichaam' },
-  { id: 'aandoeningen', label: 'Aandoeningen', hint: 'Meestal een diagnose; dagelijks scoren is vaak minder zinvol.' },
-  { id: 'eigen', label: 'Eigen klachten' },
-]
+/** In display order. Labels: `symptomCategories.<id>` in the locale files. */
+export const SYMPTOM_CATEGORIES = ['opvliegers', 'stemming', 'slaap', 'hoofd', 'zintuigen', 'spieren', 'maag', 'huid', 'urogenitaal', 'lichaam', 'aandoeningen', 'eigen'] as const
 
-/** [label, id?] per category. Without an explicit id, the id is derived from the label. */
-const CATALOG: Record<string, (string | [string, string])[]> = {
-  opvliegers: [['Opvliegers', 'opvliegers'], ['Nachtelijk zweten', 'nachtzweten'], 'Hartkloppingen', 'Onregelmatige hartslag'],
+/**
+ * Symptom ids per category, in display order. Labels: `symptoms.<id>` in the locale files.
+ * Ids are stored in the user's data: never change or remove them (the Dutch-derived ids come from the first version).
+ */
+const CATALOG: Record<string, string[]> = {
+  opvliegers: ['opvliegers', 'nachtzweten', 'hartkloppingen', 'onregelmatige-hartslag'],
   stemming: [
-    'Angst',
-    'Brainfog',
-    'Concentratieproblemen',
-    'Depressieve gevoelens',
-    'Geheugenproblemen',
-    'Mentale problemen en stemmingswisselingen',
-    'Neerslachtigheid',
-    'Prikkelbaarheid',
-    'Stemmingswisselingen',
+    'angst',
+    'brainfog',
+    'concentratieproblemen',
+    'depressieve-gevoelens',
+    'geheugenproblemen',
+    'mentale-problemen-en-stemmingswisselingen',
+    'neerslachtigheid',
+    'prikkelbaarheid',
+    'stemmingswisselingen',
   ],
-  slaap: ['Slaapstoornissen', 'Vermoeidheid'],
+  slaap: ['slaapstoornissen', 'vermoeidheid'],
   hoofd: [
-    ['Hoofdpijn', 'hoofdpijn'],
-    'Migraine',
-    ['Duizeligheid', 'duizeligheid'],
-    'Vertigo',
-    'Benigne positieduizeligheid',
-    'Gevoel van elektrische schok',
-    'Tintelingen in vingers en tenen',
-    'Kriebels onder de huid',
+    'hoofdpijn',
+    'migraine',
+    'duizeligheid',
+    'vertigo',
+    'benigne-positieduizeligheid',
+    'gevoel-van-elektrische-schok',
+    'tintelingen-in-vingers-en-tenen',
+    'kriebels-onder-de-huid',
   ],
-  zintuigen: ['Droge of jeukende ogen', 'Jeukende ogen', 'Jeukende oren', 'Tinnitus', 'Droge mond', 'Mondbranden', 'Tandproblemen'],
-  spieren: [['Spier- en gewrichtsklachten', 'spierpijn'], 'Gewrichtspijn (artralgie)', 'Kaakgewrichtsklachten', 'Frozen shoulder'],
-  maag: [['Maag-darmklachten', 'darmklachten'], 'Opgeblazen gevoel', 'Oprispingen', 'Brandend maagzuur', 'Gastro-oesofageale reflux'],
+  zintuigen: ['droge-of-jeukende-ogen', 'jeukende-ogen', 'jeukende-oren', 'tinnitus', 'droge-mond', 'mondbranden', 'tandproblemen'],
+  spieren: ['spierpijn', 'gewrichtspijn-artralgie', 'kaakgewrichtsklachten', 'frozen-shoulder', 'lage-rugpijn'],
+  maag: ['darmklachten', 'opgeblazen-gevoel', 'oprispingen', 'brandend-maagzuur', 'gastro-oesofageale-reflux', 'misselijkheid'],
   huid: [
-    'Acne',
-    'Droge huid',
-    'Jeukende huid',
-    'Dunner wordende huid',
-    'Huidveranderingen',
-    'Eczeem',
-    'Rimpels',
-    'Broze nagels',
-    'Dunner wordend (hoofd)haar',
-    'Ongewenste haargroei',
-    'Lichaamsgeur',
-    'Door androgenen veroorzaakte klachten',
+    'acne',
+    'droge-huid',
+    'jeukende-huid',
+    'dunner-wordende-huid',
+    'huidveranderingen',
+    'eczeem',
+    'rimpels',
+    'broze-nagels',
+    'dunner-wordend-hoofd-haar',
+    'ongewenste-haargroei',
+    'lichaamsgeur',
+    'door-androgenen-veroorzaakte-klachten',
   ],
   urogenitaal: [
-    'Vaginale droogte',
-    'Pijn bij het vrijen',
-    'Verminderd libido',
-    'Seksuele problemen',
-    'Urineverlies',
-    'Incontinentie',
-    'Urineweginfecties',
-    'Urogenitale klachten',
+    'vaginale-droogte',
+    'pijn-bij-het-vrijen',
+    'verminderd-libido',
+    'seksuele-problemen',
+    'urineverlies',
+    'incontinentie',
+    'urineweginfecties',
+    'urogenitale-klachten',
   ],
-  lichaam: ['Pijnlijke borsten', 'Veranderingen in de menstruatiecyclus', 'Gewichtstoename', 'Veranderingen in je figuur'],
+  lichaam: [
+    'buikkrampen',
+    'ovulatiepijn',
+    'pijnlijke-borsten',
+    'trek-in-eten',
+    'veranderingen-in-de-menstruatiecyclus',
+    'gewichtstoename',
+    'veranderingen-in-je-figuur',
+  ],
   aandoeningen: [
-    'Artritis',
-    'Astma',
-    'Auto-immuunziekten (nieuwe of een verergering)',
-    'Chronischevermoeidheidssyndroom',
-    'Darmkanker',
-    'Fibromyalgie',
-    'Insulineresistentie',
-    'Leververvetting (niet-alcoholisch)',
-    'Nierstenen',
-    'Osteoporose',
-    'Prikkelbaredarmsyndroom',
-    'Sarcopenie (verminderde spiermassa en -kracht)',
-    'Slaapapneu',
-    'Verhoogde cholesterol/verhoogde triglyceriden',
+    'artritis',
+    'astma',
+    'auto-immuunziekten-nieuwe-of-een-verergering',
+    'chronischevermoeidheidssyndroom',
+    'darmkanker',
+    'fibromyalgie',
+    'insulineresistentie',
+    'leververvetting-niet-alcoholisch',
+    'nierstenen',
+    'osteoporose',
+    'prikkelbaredarmsyndroom',
+    'sarcopenie-verminderde-spiermassa-en-kracht',
+    'slaapapneu',
+    'verhoogde-cholesterol-verhoogde-triglyceriden',
   ],
 }
 
@@ -104,24 +104,50 @@ export const slugify = (s: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
 
-export const SYMPTOM_CATALOG: SymptomDef[] = Object.entries(CATALOG).flatMap(([category, items]) =>
-  items.map((item) => {
-    const [label, id] = typeof item === 'string' ? [item, slugify(item)] : item
-    return { id, label, category }
-  }),
-)
+export interface CatalogSymptom {
+  id: string
+  category: string
+}
 
-/** Tracked by default; matches the columns of the original spreadsheet. */
-export const DEFAULT_SYMPTOMS = ['hoofdpijn', 'duizeligheid', 'spierpijn', 'opvliegers', 'nachtzweten', 'darmklachten']
+export const SYMPTOM_CATALOG: CatalogSymptom[] = Object.entries(CATALOG).flatMap(([category, ids]) => ids.map((id) => ({ id, category })))
 
-export const SYMPTOM_LEVELS = ['Geen', 'Licht', 'Matig', 'Ernstig']
+/** The columns of the original spreadsheet: the defaults of the first version. */
+export const LEGACY_SYMPTOMS = ['hoofdpijn', 'duizeligheid', 'spierpijn', 'opvliegers', 'nachtzweten', 'darmklachten']
 
-const catalogById = new Map(SYMPTOM_CATALOG.map((s) => [s.id, s]))
+/** Offered during the introduction; the first ones are selected by default. */
+export const SUGGESTED_SYMPTOMS = [
+  'opvliegers',
+  'nachtzweten',
+  'slaapstoornissen',
+  'stemmingswisselingen',
+  'hoofdpijn',
+  'vermoeidheid',
+  'prikkelbaarheid',
+  'angst',
+  'brainfog',
+  'spierpijn',
+  'pijnlijke-borsten',
+  'opgeblazen-gevoel',
+  'buikkrampen',
+  'verminderd-libido',
+]
+export const DEFAULT_SYMPTOMS = SUGGESTED_SYMPTOMS.slice(0, 5)
 
+const catalogIds = new Set(SYMPTOM_CATALOG.map((s) => s.id))
+
+/** Labels of the catalog in the current language, by id. */
+const catalogLabels = () => i18n.t('symptoms', { returnObjects: true }) as Record<string, string>
+
+export const categoryLabel = (id: string) => i18n.t('symptomCategories', { returnObjects: true })[id as (typeof SYMPTOM_CATEGORIES)[number]] ?? id
+export const categoryHint = (id: string): string | undefined => (id === 'aandoeningen' ? i18n.t('symptomCategoryHints.aandoeningen') : undefined)
+
+/** Catalog and custom symptoms, labelled in the current language. */
 export function allSymptoms(settings: Pick<Settings, 'customSymptoms'>): SymptomDef[] {
-  return [...settings.customSymptoms.map((c) => ({ ...c, category: 'eigen' })), ...SYMPTOM_CATALOG]
+  const labels = catalogLabels()
+  return [...settings.customSymptoms.map((c) => ({ ...c, category: 'eigen' })), ...SYMPTOM_CATALOG.map((s) => ({ ...s, label: labels[s.id] ?? s.id }))]
 }
 
 export function symptomLabel(id: string, settings: Pick<Settings, 'customSymptoms'>): string {
-  return catalogById.get(id)?.label ?? settings.customSymptoms.find((c) => c.id === id)?.label ?? id.replace(/^eigen-/, '').replace(/-/g, ' ')
+  if (catalogIds.has(id)) return catalogLabels()[id] ?? id
+  return settings.customSymptoms.find((c) => c.id === id)?.label ?? id.replace(/^eigen-/, '').replace(/-/g, ' ')
 }

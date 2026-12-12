@@ -31,8 +31,8 @@ export interface Storage {
   /** Asks the platform not to evict the data; undefined when that's not a thing. */
   requestPersistence(): Promise<boolean | undefined>
   isPersisted(): Promise<boolean | undefined>
-  /** Shown in the settings when the storage is persistent. */
-  persistedNote: string
+  /** Shown in the settings when the storage is persistent; called when rendering, in the current language. */
+  persistedNote(): string
 }
 
 export type ReminderSupport = 'ok' | 'not-configured' | 'unsupported' | 'ios-install'
@@ -50,11 +50,14 @@ export interface Reminders {
   useStatus(): ReminderStatus
   /** Called directly from the tap handler (before any await), as browsers require for permission prompts. */
   requestPermission(): Promise<NotificationPermission>
-  /** Brings the scheduled reminder in line with the settings; called at startup and after every change. */
+  /**
+   * Brings the scheduled reminder in line with the settings; called at startup, after every change and after a change
+   * of language (texts in the current language: use `i18n.t`).
+   */
   sync(reminder: ReminderSettings): Promise<void>
   sendTest(): Promise<void>
-  /** Shown below the reminder settings (how reminders work, privacy). */
-  note: string
+  /** Shown below the reminder settings (how reminders work, privacy); called when rendering. */
+  note(): string
 }
 
 const PlatformContext = createContext<Platform | null>(null)

@@ -1,21 +1,25 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { CycleBar } from '../components/CycleCard'
 import { CycleCompareChart, TrendChart, type CycleSeries } from '../components/Charts'
 import { Heatmap } from '../components/Heatmap'
 import { Card, cx } from '../components/ui'
-import { addDays, diffDays, formatDayMonth, formatDayMonthShort } from '../lib/date'
+import { i18n } from '../i18n'
+import { addDays, diffDays, formatDayMonth, formatDayMonthShort, formatNumber } from '../lib/date'
+import { isBleeding } from '../lib/fields'
 import { dateRange, getMetrics } from '../lib/metrics'
 import { useStore } from '../lib/store'
 import type { DayEntry } from '../lib/types'
 import { formatWeight, formatWeightDelta } from '../lib/weight'
 
 const RANGES = [
-  { label: '30 d', days: 30 },
-  { label: '90 d', days: 90 },
-  { label: 'Alles', days: 0 },
+  { label: () => i18n.t('overview.ranges.d30'), days: 30 },
+  { label: () => i18n.t('overview.ranges.d90'), days: 90 },
+  { label: () => i18n.t('overview.ranges.all'), days: 0 },
 ]
 
 export function OverviewView() {
+  const { t } = useTranslation()
   const { today, entries, cycle, settings } = useStore()
   const metrics = useMemo(() => getMetrics(settings, entries), [settings, entries])
   const [metricId, setMetricId] = useState(metrics[0].id)
@@ -47,35 +51,48 @@ export function OverviewView() {
   )
   const maxDay = Math.max(stats.avgCycleLength, ...series.map((s) => s.values.length))
 
-  const logged30 = dateRange(addDays(today, -29), today).filter((d) => entries.has(d)).length
+  const last30 = dateRange(addDays(today, -29), today)
+  const logged30 = last30.filter((d) => entries.has(d)).length
+  const bleeding30 = last30.filter((d) => isBleeding(entries.get(d)?.bleeding)).length
+  const { trackCycle } = settings
   const daysUntil = stats.nextPeriod ? diffDays(today, stats.nextPeriod) : undefined
 
   return (
     <div className="space-y-4">
-      <h1 className="pt-1 text-2xl font-bold tracking-tight">Overzicht</h1>
+      <h1 className="pt-1 text-2xl font-bold tracking-tight">{t('overview.title')}</h1>
 
       <div className="grid grid-cols-2 gap-3">
-        <Stat
-          label="Gem. cyclus"
-          value={`${stats.avgCycleLength} dagen`}
-          sub={
-            stats.cycleLengthFromData
-              ? stats.sampleSize > 1
-                ? `${stats.minLength}–${stats.maxLength} d · ${stats.sampleSize} cycli`
-                : 'op basis van 1 cyclus'
-              : 'standaardwaarde'
-          }
-        />
-        <Stat label="Gem. menstruatie" value={stats.avgPeriodLength ? `${String(stats.avgPeriodLength).replace('.', ',')} dagen` : '–'} sub="dagen bloedverlies" />
-        <Stat
-          label="Volgende menstruatie"
-          value={stats.nextPeriod ? formatDayMonth(stats.nextPeriod) : '–'}
-          sub={daysUntil !== undefined ? (daysUntil <= 1 ? 'rond morgen' : `over ±${daysUntil} dagen`) : 'nog geen start bekend'}
-        />
-        <Stat label="Ingevuld" value={`${logged30} / 30`} sub="dagen in de laatste maand" />
+        {trackCycle ? (
+          <>
+            <Stat
+              label={t('overview.avgCycle')}
+              value={t('common.days', { count: stats.avgCycleLength })}
+              sub={
+                stats.cycleLengthFromData
+                  ? stats.sampleSize > 1
+                    ? t('overview.cycleRange', { min: stats.minLength!, max: stats.maxLength!, cycles: stats.sampleSize })
+                    : t('overview.basedOnOneCycle')
+                  : t('overview.defaultValue')
+              }
+            />
+            <Stat
+              label={t('overview.avgPeriod')}
+              value={stats.avgPeriodLength ? t('overview.avgPeriodValue', { count: stats.avgPeriodLength, value: formatNumber(stats.avgPeriodLength) }) : '–'}
+              sub={t('overview.bleedingDays')}
+            />
+            <Stat
+              label={t('overview.nextPeriod')}
+              value={stats.nextPeriod ? formatDayMonth(stats.nextPeriod) : '–'}
+              sub={daysUntil !== undefined ? (daysUntil <= 1 ? t('overview.aroundTomorrow') : t('overview.inDays', { days: daysUntil })) : t('overview.noStartYet')}
+            />
+          </>
+        ) : (
+          <Stat label={t('overview.bleedingLast30')} value={`${bleeding30} / 30`} sub={t('overview.bleedingLast30Sub')} />
+        )}
+        <Stat label={t('overview.logged')} value={`${logged30} / 30`} sub={t('overview.loggedSub')} />
       </div>
 
-      <Card title="Verloop">
+      <Card title={t('overview.trend')}>
         <Chips>
           {metrics.map((m) => (
             <Chip key={m.id} active={m.id === metric.id} onClick={() => setMetricId(m.id)}>
@@ -87,37 +104,37 @@ export function OverviewView() {
           <div className="inline-flex rounded-full bg-sunken p-0.5">
             {RANGES.map((r) => (
               <button
-                key={r.label}
+                key={r.days}
                 type="button"
                 onClick={() => setRange(r.days)}
                 className={cx('rounded-full px-3 py-1 text-xs font-semibold', range === r.days ? 'bg-card text-ink shadow-sm' : 'text-muted')}
               >
-                {r.label}
+                {r.label()}
               </button>
             ))}
           </div>
         </div>
         <TrendChart dates={trendDates} metric={metric} entries={entries} infoFor={cycle.infoFor} />
         <p className="mt-1 text-xs text-muted">
-          {metric.kind === 'weight' ? weightSummary(trendDates, entries) : metric.kind === 'score' ? '1 = heel laag/slecht · 5 = heel goed.' : '0 = geen · 3 = ernstig.'}{' '}
-          Roze achtergrond = menstruatie, gekleurde balk = fase.
+          {metric.kind === 'weight' ? weightSummary(trendDates, entries) : metric.kind === 'score' ? t('overview.scoreLegend') : t('overview.symptomLegend')}{' '}
+          {trackCycle ? t('overview.backgroundLegend') : t('overview.backgroundLegendNoCycle')}
         </p>
       </Card>
 
       {series.length > 0 && (
-        <Card title={`${metric.label} per cyclus`}>
-          <p className="-mt-1 mb-2 text-xs text-muted">Vergelijk cycli op dezelfde cyclusdag om terugkerende patronen te zien.</p>
+        <Card title={t('overview.perCycle', { label: metric.label })}>
+          <p className="-mt-1 mb-2 text-xs text-muted">{t('overview.perCycleHint')}</p>
           <CycleCompareChart series={series} metric={metric} maxDay={maxDay} />
         </Card>
       )}
 
-      <Card title="Dagoverzicht">
-        <p className="-mt-1 mb-3 text-xs text-muted">Veeg naar links voor eerdere dagen. Tik op een dag om die te bekijken of aan te passen.</p>
+      <Card title={t('overview.dayOverview')}>
+        <p className="-mt-1 mb-3 text-xs text-muted">{t('overview.dayOverviewHint')}</p>
         <Heatmap dates={heatDates} />
       </Card>
 
       {cycles.length > 0 && (
-        <Card title="Cycli">
+        <Card title={t('overview.cycles')}>
           <ul className="space-y-4">
             {[...cycles].reverse().map((c) => {
               const current = !c.end
@@ -127,11 +144,11 @@ export function OverviewView() {
                 <li key={c.start}>
                   <div className="mb-1.5 flex items-baseline justify-between gap-2">
                     <span className="text-sm font-semibold">
-                      {formatDayMonthShort(c.start)} – {c.end ? formatDayMonthShort(c.end) : 'nu'}
+                      {formatDayMonthShort(c.start)} – {c.end ? formatDayMonthShort(c.end) : t('overview.now')}
                     </span>
                     <span className="text-xs text-muted">
-                      {current ? `dag ${length}` : `${length} dagen`}
-                      {c.periodDays ? ` · ${c.periodDays} d menstruatie` : ''}
+                      {current ? t('overview.dayN', { day: length }) : t('common.days', { count: length })}
+                      {c.periodDays ? t('overview.periodDays', { days: c.periodDays }) : ''}
                     </span>
                   </div>
                   <CycleBar thin length={barLength} menstruationDays={Math.max(settings.menstruationPhaseDays, c.periodDays ?? 0)} marker={current ? length : undefined} />
@@ -150,11 +167,11 @@ function weightSummary(dates: string[], entries: Map<string, DayEntry>): string 
     const w = entries.get(d)?.weight
     return w === undefined ? [] : [{ date: d, weight: w }]
   })
-  if (!weighed.length) return 'Nog geen gewicht ingevuld in deze periode.'
+  if (!weighed.length) return i18n.t('overview.noWeightInPeriod')
   const first = weighed[0]
   const last = weighed.at(-1)!
-  const delta = weighed.length > 1 ? ` · ${formatWeightDelta(last.weight - first.weight)} kg sinds ${formatDayMonthShort(first.date)}` : ''
-  return `Laatst: ${formatWeight(last.weight)} kg op ${formatDayMonthShort(last.date)}${delta}.`
+  const delta = weighed.length > 1 ? i18n.t('overview.weightDelta', { delta: formatWeightDelta(last.weight - first.weight), since: formatDayMonthShort(first.date) }) : ''
+  return `${i18n.t('overview.weightSummary', { weight: formatWeight(last.weight), date: formatDayMonthShort(last.date) })}${delta}.`
 }
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {

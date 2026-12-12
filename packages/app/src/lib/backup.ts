@@ -1,6 +1,7 @@
+import { getLanguage, i18n } from '../i18n'
 import { addDays, isValidISO, today } from './date'
 import type { CycleModel } from './cycle'
-import { BLEEDING_OPTIONS, PHASES, SCORES } from './fields'
+import { bleedingLabel, phaseInfo, SCORE_IDS, scoreLabel } from './fields'
 import { reportedSymptoms } from './metrics'
 import { symptomLabel } from './symptoms'
 import { formatWeight } from './weight'
@@ -34,9 +35,9 @@ export function parseBackup(text: string): Backup {
   try {
     data = JSON.parse(text)
   } catch {
-    throw new Error('Dit is geen geldig back-upbestand.')
+    throw new Error(i18n.t('backup.invalidFile'))
   }
-  if (data.app !== APP_ID || !Array.isArray(data.entries)) throw new Error('Dit is geen back-up van Eb & Vloed.')
+  if (data.app !== APP_ID || !Array.isArray(data.entries)) throw new Error(i18n.t('backup.notOurs'))
   const entries = data.entries.filter((e): e is DayEntry => !!e && typeof e.date === 'string' && isValidISO(e.date))
   return { ...(data as Backup), entries }
 }
@@ -45,18 +46,19 @@ export function createCsv(entries: Map<ISODate, DayEntry>, settings: Settings, c
   const dates = [...entries.keys()].sort()
   const meds = settings.meds.filter((m) => m.enabled)
   const symptoms = reportedSymptoms(settings, entries)
+  const cycleColumns = settings.trackCycle
+  const yesNo = (v: boolean) => (v ? i18n.t('common.yes') : i18n.t('common.no'))
   const header = [
-    'Datum',
-    'Menstruatie gestart?',
-    'Cyclusdag',
-    'Fase (schatting)',
-    'Bloedverlies',
-    ...meds.map((m) => `${m.name} gebruikt?`),
-    ...SCORES.map((s) => `${s.label} (1-5)`),
+    i18n.t('csv.date'),
+    ...(cycleColumns ? [i18n.t('csv.periodStart'), i18n.t('csv.cycleDay'), i18n.t('csv.phase')] : []),
+    i18n.t('csv.bleeding'),
+    ...meds.map((m) => i18n.t('csv.medTaken', { name: m.name })),
+    ...SCORE_IDS.map((id) => `${scoreLabel(id)} (1-5)`),
     ...symptoms.map((id) => `${symptomLabel(id, settings)} (0-3)`),
-    'Gewicht (kg)',
-    'Notities',
+    i18n.t('csv.weight'),
+    i18n.t('csv.notes'),
   ]
+  const dutch = getLanguage() === 'nl'
   const rows: string[][] = [header]
   if (dates.length) {
     const last = dates.at(-1)! > today() ? dates.at(-1)! : today()
@@ -65,21 +67,20 @@ export function createCsv(entries: Map<ISODate, DayEntry>, settings: Settings, c
       const info = cycle.infoFor(d)
       const [y, m, day] = d.split('-')
       rows.push([
-        `${day}-${m}-${y}`,
-        e?.periodStart ? 'Ja' : '',
-        info ? String(info.cycleDay) : '',
-        info ? PHASES[info.phase].short : '',
-        BLEEDING_OPTIONS.find((o) => o.id === e?.bleeding)?.label ?? '',
-        ...meds.map((med) => (e ? (medTaken(med, d, e) ? 'Ja' : 'Nee') : '')),
-        ...SCORES.map((s) => String(e?.scores?.[s.id] ?? '')),
+        dutch ? `${day}-${m}-${y}` : d,
+        ...(cycleColumns ? [e?.periodStart ? i18n.t('common.yes') : '', info ? String(info.cycleDay) : '', info ? phaseInfo(info.phase).short : ''] : []),
+        bleedingLabel(e?.bleeding),
+        ...meds.map((med) => (e ? yesNo(medTaken(med, d, e)) : '')),
+        ...SCORE_IDS.map((id) => String(e?.scores?.[id] ?? '')),
         ...symptoms.map((id) => String(e?.symptoms?.[id] ?? '')),
         e?.weight !== undefined ? formatWeight(e.weight) : '',
         e?.notes ?? '',
       ])
     }
   }
-  const escape = (v: string) => (/[";\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
-  // Semicolons + BOM so Dutch Excel opens it correctly.
-  const csv = '\uFEFF' + rows.map((r) => r.map(escape).join(';')).join('\r\n')
+  // Dutch Excel expects semicolons (the comma is the decimal separator); a BOM so it reads UTF-8.
+  const sep = dutch ? ';' : ','
+  const escape = (v: string) => (v.includes(sep) || /["\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+  const csv = '\uFEFF' + rows.map((r) => r.map(escape).join(sep)).join('\r\n')
   return new Blob([csv], { type: 'text/csv;charset=utf-8' })
 }

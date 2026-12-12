@@ -1,29 +1,36 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Bell, BellOff, ChevronDown, Download, FileSpreadsheet, FileUp, HardDrive, ListChecks, Loader, Minus, Plus, Send, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Bell, BellOff, ChevronDown, Download, FileSpreadsheet, HardDrive, ListChecks, Loader, Minus, Plus, Send, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
+import { AddMedSheet } from '../components/AddMedSheet'
+import { LanguagePicker } from '../components/LanguagePicker'
 import { SymptomPicker } from '../components/SymptomPicker'
 import { Button, Card, cx, Switch, useConfirm, useToast } from '../components/ui'
-import { createCsv, parseBackup } from '../lib/backup'
-import { addDays, formatDayMonth, formatDayMonthYear, formatWeekday, relativeDayLabel, toISO } from '../lib/date'
-import { DEFAULT_SETTINGS, PHASES } from '../lib/fields'
-import { medStatus } from '../lib/meds'
+import { i18n } from '../i18n'
+import { createCsv } from '../lib/backup'
+import { addDays, formatDateTime, formatDayMonth, formatTime, formatWeekday, relativeDayLabel, toISO } from '../lib/date'
+import { DEFAULT_SETTINGS, newMed, PHASE_IDS, phaseInfo } from '../lib/fields'
+import { dosePlaceholder, medStatus } from '../lib/meds'
 import { useStore } from '../lib/store'
 import { symptomLabel } from '../lib/symptoms'
-import { useBackup } from '../lib/useBackup'
+import { useBackup, useRestoreBackup } from '../lib/useBackup'
 import type { MedSchedule, Settings } from '../lib/types'
 import { usePlatform } from '../platform'
 
 export function SettingsView() {
+  const { t } = useTranslation()
   const { InstallCard } = usePlatform()
+  const { settings } = useStore()
   return (
     <div className="space-y-4">
-      <h1 className="pt-1 text-2xl font-bold tracking-tight">Instellingen</h1>
+      <h1 className="pt-1 text-2xl font-bold tracking-tight">{t('settings.title')}</h1>
       {InstallCard && <InstallCard />}
       <MedsSettings />
       <SymptomSettings />
       <WeightSettings />
       <ReminderSettings />
       <CycleSettings />
-      <PhaseInfo />
+      {settings.trackCycle && <PhaseInfo />}
+      <LanguageSettings />
       <DataSettings />
       <BuildInfo />
     </div>
@@ -31,16 +38,28 @@ export function SettingsView() {
 }
 
 function MedsSettings() {
+  const { t } = useTranslation()
   const { settings, updateSettings, today } = useStore()
+  const confirm = useConfirm()
+  const [adding, setAdding] = useState(false)
   const setMed = (id: MedSchedule['id'], patch: Partial<MedSchedule>) =>
     updateSettings((s) => ({ ...s, meds: s.meds.map((m) => (m.id === id ? { ...m, ...patch } : m)) }))
 
+  async function remove(med: MedSchedule) {
+    const ok = await confirm({
+      title: t('settings.meds.removeTitle', { name: med.name }),
+      message: t('settings.meds.removeMessage'),
+      confirmLabel: t('settings.meds.remove'),
+      danger: true,
+    })
+    if (ok) updateSettings((s) => ({ ...s, meds: s.meds.filter((m) => m.id !== med.id) }))
+  }
+
   return (
-    <Card title="Medicatie">
-      <p className="-mt-1 mb-3 text-xs text-muted">
-        Het schema bepaalt wat er in het dagboek alvast is aangevinkt. Je hoeft alleen iets aan te passen als je een dosis overslaat.
-      </p>
+    <Card title={t('meds.title')}>
+      <p className="-mt-1 mb-3 text-xs text-muted">{t('settings.meds.intro')}</p>
       <div className="space-y-3">
+        {settings.meds.length === 0 && <p className="rounded-2xl bg-sunken p-3 text-sm text-muted">{t('settings.meds.none')}</p>}
         {settings.meds.map((m) => {
           const status = medStatus(m, today)
           return (
@@ -49,35 +68,35 @@ function MedsSettings() {
                 <input
                   value={m.name}
                   onChange={(e) => setMed(m.id, { name: e.target.value })}
-                  aria-label="Naam"
+                  aria-label={t('settings.meds.name')}
                   className="min-w-0 flex-1 bg-transparent text-base font-semibold outline-none"
                 />
-                <Switch label={`${m.name} gebruiken`} checked={m.enabled} onChange={(enabled) => setMed(m.id, { enabled })} />
+                <Switch label={t('settings.meds.use', { name: m.name })} checked={m.enabled} onChange={(enabled) => setMed(m.id, { enabled })} />
               </div>
               {m.enabled && (
                 <div className="mt-3 space-y-3">
-                  <Field label="Dosering">
+                  <Field label={t('settings.meds.dose')}>
                     <input
                       value={m.dose}
                       onChange={(e) => setMed(m.id, { dose: e.target.value })}
-                      placeholder="bijv. 100 mg"
-                      aria-label={`Dosering ${m.name}`}
+                      placeholder={dosePlaceholder(m.id)}
+                      aria-label={t('settings.meds.doseOf', { name: m.name })}
                       className="w-full max-w-56 min-w-0 rounded-xl bg-card px-3 py-2 text-right text-base outline-none focus:ring-2 focus:ring-rose-500/50"
                     />
                   </Field>
-                  <Field label="Schema">
+                  <Field label={t('settings.meds.schedule')}>
                     <Segmented
                       value={m.type}
                       options={[
-                        { value: 'daily', label: 'Dagelijks' },
-                        { value: 'cyclic', label: 'Cyclisch' },
+                        { value: 'daily', label: t('settings.meds.daily') },
+                        { value: 'cyclic', label: t('settings.meds.cyclic') },
                       ]}
                       onChange={(type) => setMed(m.id, { type })}
                     />
                   </Field>
                   {m.type === 'cyclic' && (
                     <>
-                      <Field label="Eerste dag van een kuur">
+                      <Field label={t('settings.meds.firstDay')}>
                         <input
                           type="date"
                           value={m.startDate}
@@ -85,104 +104,132 @@ function MedsSettings() {
                           className="rounded-xl bg-card px-3 py-2 text-base outline-none"
                         />
                       </Field>
-                      <Field label="Dagen gebruiken">
+                      <Field label={t('settings.meds.daysOn')}>
                         <Stepper value={m.daysOn} min={1} max={60} onChange={(daysOn) => setMed(m.id, { daysOn })} />
                       </Field>
-                      <Field label="Dagen stoppen">
+                      <Field label={t('settings.meds.daysOff')}>
                         <Stepper value={m.daysOff} min={0} max={60} onChange={(daysOff) => setMed(m.id, { daysOff })} />
                       </Field>
                       <p className="rounded-xl bg-card px-3 py-2 text-xs text-muted">
-                        Vandaag: <b className="text-ink">{status.hint}</b>
+                        {t('settings.meds.today')} <b className="text-ink">{status.hint}</b>
                         {status.daysUntilChange !== undefined &&
                           (status.scheduled
-                            ? ` · laatste dag ${formatDayMonth(addDays(today, status.daysUntilChange - 1))}`
-                            : ` · volgende kuur start ${formatDayMonth(addDays(today, status.daysUntilChange))}`)}
+                            ? t('settings.meds.lastDay', { date: formatDayMonth(addDays(today, status.daysUntilChange - 1)) })
+                            : t('settings.meds.nextStart', { date: formatDayMonth(addDays(today, status.daysUntilChange)) }))}
                       </p>
                     </>
                   )}
                 </div>
               )}
+              <div className="mt-2 flex justify-end">
+                <button type="button" onClick={() => void remove(m)} className="-mr-1 flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold text-muted">
+                  <Trash2 size={14} /> {t('settings.meds.remove')}
+                </button>
+              </div>
             </div>
           )
         })}
       </div>
+      <Button className="mt-3 w-full" onClick={() => setAdding(true)}>
+        <Plus size={18} /> {t('settings.meds.add')}
+      </Button>
+      <AddMedSheet
+        open={adding}
+        onClose={() => setAdding(false)}
+        meds={settings.meds}
+        onAdd={(id, name) => updateSettings((s) => ({ ...s, meds: [...s.meds, newMed(id, name, today)] }))}
+      />
     </Card>
   )
 }
 
 function SymptomSettings() {
+  const { t } = useTranslation()
   const { settings, updateSettings } = useStore()
   const [picking, setPicking] = useState(false)
   const remove = (id: string) => updateSettings((s) => ({ ...s, symptoms: s.symptoms.filter((x) => x !== id) }))
 
   return (
-    <Card title="Klachten">
-      <p className="-mt-1 mb-3 text-xs text-muted">
-        Kies welke klachten je dagelijks bijhoudt; je scoort ze van 0 (geen) tot 3 (ernstig). Eerder ingevulde waarden blijven zichtbaar in het overzicht, ook
-        als je een klacht niet meer bijhoudt.
-      </p>
+    <Card title={t('settings.symptoms.title')}>
+      <p className="-mt-1 mb-3 text-xs text-muted">{t('settings.symptoms.intro')}</p>
       {settings.symptoms.length > 0 ? (
         <ul className="mb-3 flex flex-wrap gap-1.5">
           {settings.symptoms.map((id) => (
             <li key={id} className="flex items-center gap-0.5 rounded-full bg-sunken py-1 pr-1 pl-3 text-sm">
               {symptomLabel(id, settings)}
-              <button type="button" onClick={() => remove(id)} aria-label={`${symptomLabel(id, settings)} niet meer bijhouden`} className="grid size-7 place-items-center rounded-full text-muted">
+              <button
+                type="button"
+                onClick={() => remove(id)}
+                aria-label={t('settings.symptoms.stopTracking', { label: symptomLabel(id, settings) })}
+                className="grid size-7 place-items-center rounded-full text-muted"
+              >
                 <X size={14} />
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mb-3 rounded-2xl bg-sunken p-3 text-sm text-muted">Je houdt nog geen klachten bij.</p>
+        <p className="mb-3 rounded-2xl bg-sunken p-3 text-sm text-muted">{t('settings.symptoms.none')}</p>
       )}
       <Button className="w-full" onClick={() => setPicking(true)}>
-        <ListChecks size={18} /> Klachten kiezen
+        <ListChecks size={18} /> {t('settings.symptoms.choose')}
       </Button>
       <SymptomPicker open={picking} onClose={() => setPicking(false)} />
     </Card>
   )
 }
 
-const buildDate = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-
 function BuildInfo() {
+  const { t } = useTranslation()
   const { build } = usePlatform()
   return (
     <footer className="space-y-0.5 pb-2 text-center text-xs text-muted">
-      <p>Eb &amp; Vloed {build.version} · al je gegevens blijven op dit apparaat</p>
+      <p>{t('settings.footer', { version: build.version })}</p>
       <p className="tabular-nums opacity-80">
-        Build {buildDate.format(new Date(build.date)).replace('.', '')} · {build.commit}
+        {t('settings.build')} {formatDateTime(new Date(build.date))} · {build.commit}
       </p>
     </footer>
   )
 }
 
+function ToggleRow({ title, sub, checked, onChange }: { title: string; sub: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center justify-between gap-3">
+      <span>
+        <span className="block text-[15px] font-semibold">{title}</span>
+        <span className="block text-xs text-muted">{sub}</span>
+      </span>
+      <Switch label={title} checked={checked} onChange={onChange} />
+    </label>
+  )
+}
+
 function WeightSettings() {
+  const { t } = useTranslation()
   const { settings, updateSettings } = useStore()
   return (
     <Card>
-      <label className="flex items-center justify-between gap-3">
-        <span>
-          <span className="block text-[15px] font-semibold">Gewicht bijhouden</span>
-          <span className="block text-xs text-muted">Een veld voor je gewicht in het dagboek en een grafiek in het overzicht</span>
-        </span>
-        <Switch label="Gewicht bijhouden" checked={settings.trackWeight} onChange={(trackWeight) => updateSettings((s) => ({ ...s, trackWeight }))} />
-      </label>
+      <ToggleRow
+        title={t('settings.weight.title')}
+        sub={t('settings.weight.sub')}
+        checked={settings.trackWeight}
+        onChange={(trackWeight) => updateSettings((s) => ({ ...s, trackWeight }))}
+      />
     </Card>
   )
 }
 
-const WEEKDAYS = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo']
-const timeFormat = new Intl.DateTimeFormat('nl-NL', { hour: '2-digit', minute: '2-digit' })
-
 function formatNextReminder(at: number, today: string): string {
   const date = toISO(new Date(at))
   const day =
-    date === addDays(today, 1) ? 'morgen' : (relativeDayLabel(date, today)?.toLowerCase() ?? `${formatWeekday(date).toLowerCase()} ${formatDayMonth(date)}`)
-  return `${day} om ${timeFormat.format(at)}`
+    date === addDays(today, 1)
+      ? i18n.t('common.tomorrow')
+      : (relativeDayLabel(date, today)?.toLowerCase() ?? `${formatWeekday(date).toLowerCase()} ${formatDayMonth(date)}`)
+  return i18n.t('settings.reminder.at', { day, time: formatTime(at) })
 }
 
 function ReminderSettings() {
+  const { t } = useTranslation()
   const { settings, updateSettings, today } = useStore()
   const { reminders } = usePlatform()
   const status = reminders.useStatus()
@@ -199,7 +246,7 @@ function ReminderSettings() {
       // Must happen directly in the tap handler, otherwise browsers ignore the request.
       const result = await reminders.requestPermission()
       if (result !== 'granted') {
-        toast(result === 'denied' ? 'Meldingen zijn geblokkeerd voor deze app.' : 'Geen toestemming voor meldingen gekregen.')
+        toast(result === 'denied' ? t('settings.reminder.blocked') : t('settings.reminder.noPermission'))
         return
       }
     }
@@ -215,7 +262,7 @@ function ReminderSettings() {
     setTesting(true)
     try {
       await reminders.sendTest()
-      toast('Testmelding verstuurd')
+      toast(t('settings.reminder.testSent'))
     } catch (e) {
       toast((e as Error).message)
     } finally {
@@ -224,25 +271,21 @@ function ReminderSettings() {
   }
 
   return (
-    <Card title="Herinnering">
+    <Card title={t('settings.reminder.title')}>
       <label className="flex items-center justify-between gap-3">
         <span>
-          <span className="block text-sm font-semibold">Dagelijkse herinnering</span>
-          <span className="block text-xs text-muted">Een melding om je dagboek in te vullen</span>
+          <span className="block text-sm font-semibold">{t('settings.reminder.daily')}</span>
+          <span className="block text-xs text-muted">{t('settings.reminder.dailySub')}</span>
         </span>
-        {support === 'ok' && <Switch label="Dagelijkse herinnering" checked={reminder.enabled} onChange={(v) => void toggle(v)} />}
+        {support === 'ok' && <Switch label={t('settings.reminder.daily')} checked={reminder.enabled} onChange={(v) => void toggle(v)} />}
       </label>
 
-      {support === 'ios-install' && (
-        <p className="mt-3 rounded-2xl bg-sunken p-3 text-sm text-muted">Op iPhone werken herinneringen alleen in de app op je beginscherm.</p>
-      )}
-      {support === 'unsupported' && (
-        <p className="mt-3 rounded-2xl bg-sunken p-3 text-sm text-muted">Deze browser ondersteunt geen meldingen. Gebruik Chrome op Android of Safari op iPhone.</p>
-      )}
+      {support === 'ios-install' && <p className="mt-3 rounded-2xl bg-sunken p-3 text-sm text-muted">{t('settings.reminder.iosInstall')}</p>}
+      {support === 'unsupported' && <p className="mt-3 rounded-2xl bg-sunken p-3 text-sm text-muted">{t('settings.reminder.unsupported')}</p>}
 
       {support === 'ok' && reminder.enabled && (
         <div className="mt-4 space-y-3">
-          <Field label="Tijdstip">
+          <Field label={t('settings.reminder.time')}>
             <input
               type="time"
               value={reminder.time}
@@ -251,9 +294,9 @@ function ReminderSettings() {
             />
           </Field>
           <div>
-            <span className="mb-1.5 block text-sm">Dagen</span>
+            <span className="mb-1.5 block text-sm">{t('settings.reminder.days')}</span>
             <div className="grid grid-cols-7 gap-1">
-              {WEEKDAYS.map((label, i) => {
+              {t('weekdaysShort', { returnObjects: true }).map((label, i) => {
                 const day = i + 1
                 const on = reminder.days.includes(day)
                 return (
@@ -275,28 +318,30 @@ function ReminderSettings() {
             {status.state === 'active' && (
               <>
                 <Bell size={18} className="mt-0.5 shrink-0 text-emerald-500" />
-                <span>Volgende herinnering: <b>{formatNextReminder(status.nextAt, today)}</b></span>
+                <span>
+                  {t('settings.reminder.next')} <b>{formatNextReminder(status.nextAt, today)}</b>
+                </span>
               </>
             )}
             {(status.state === 'syncing' || status.state === 'off') && (
               <>
                 <Loader size={18} className="mt-0.5 shrink-0 animate-spin text-muted" />
-                <span className="text-muted">Herinnering instellen…</span>
+                <span className="text-muted">{t('settings.reminder.syncing')}</span>
               </>
             )}
             {status.state === 'blocked' && (
               <>
                 <BellOff size={18} className="mt-0.5 shrink-0 text-amber-500" />
-                <span className="text-muted">Meldingen zijn uitgeschakeld voor deze app. Sta ze toe in de instellingen van je telefoon en open de app opnieuw.</span>
+                <span className="text-muted">{t('settings.reminder.blockedLong')}</span>
               </>
             )}
             {status.state === 'error' && (
               <>
                 <BellOff size={18} className="mt-0.5 shrink-0 text-red-500" />
                 <span className="flex-1 text-muted">
-                  Kon de herinnering niet instellen: {status.message}{' '}
+                  {t('settings.reminder.failed', { message: status.message })}{' '}
                   <button type="button" className="font-semibold text-rose-500" onClick={() => void reminders.sync(reminder)}>
-                    Opnieuw proberen
+                    {t('settings.reminder.retry')}
                   </button>
                 </span>
               </>
@@ -304,205 +349,157 @@ function ReminderSettings() {
           </div>
 
           <Button className="w-full" onClick={() => void test()} disabled={testing || status.state !== 'active'}>
-            <Send size={16} /> Stuur testmelding
+            <Send size={16} /> {t('settings.reminder.sendTest')}
           </Button>
         </div>
       )}
 
-      {support === 'ok' && <p className="mt-3 text-xs text-muted">{reminders.note}</p>}
+      {support === 'ok' && <p className="mt-3 text-xs text-muted">{reminders.note()}</p>}
     </Card>
   )
 }
 
 function CycleSettings() {
+  const { t } = useTranslation()
   const { settings, updateSettings, cycle } = useStore()
   const set = (patch: Partial<Settings>) => updateSettings((s) => ({ ...s, ...patch }))
+  const ovulationDay = Math.max(cycle.stats.avgCycleLength - settings.lutealPhaseDays, settings.menstruationPhaseDays + 1)
   return (
-    <Card title="Cyclus en fases">
-      <p className="-mt-1 mb-3 text-xs leading-relaxed text-muted">
-        De fase wordt geschat vanaf je laatste menstruatiestart. De ovulatie valt meestal ±{settings.lutealPhaseDays} dagen vóór de volgende menstruatie,
-        dus bij een cyclus van {cycle.stats.avgCycleLength} dagen rond dag {Math.max(cycle.stats.avgCycleLength - settings.lutealPhaseDays, settings.menstruationPhaseDays + 1)}.
-        De cycluslengte wordt berekend uit je laatste{' '}
-        {cycle.stats.sampleSize > 1 ? `${cycle.stats.sampleSize} cycli` : 'cycli'}; de standaardwaarde wordt gebruikt zolang er nog geen volledige cyclus is.
-      </p>
-      <div className="space-y-3">
-        <Field label="Standaard cycluslengte" hint={cycle.stats.cycleLengthFromData ? 'niet in gebruik: berekend uit je gegevens' : 'in gebruik'}>
-          <Stepper onCard value={settings.defaultCycleLength} min={15} max={60} onChange={(v) => set({ defaultCycleLength: v })} />
-        </Field>
-        <Field label="Menstruatiefase" hint="aantal dagen">
-          <Stepper onCard value={settings.menstruationPhaseDays} min={1} max={10} onChange={(v) => set({ menstruationPhaseDays: v })} />
-        </Field>
-        <Field label="Luteale fase" hint="aantal dagen">
-          <Stepper onCard value={settings.lutealPhaseDays} min={8} max={18} onChange={(v) => set({ lutealPhaseDays: v })} />
-        </Field>
-      </div>
+    <Card title={settings.trackCycle ? t('settings.cycle.title') : undefined}>
+      <ToggleRow
+        title={t('settings.cycleTracking.title')}
+        sub={t('settings.cycleTracking.sub')}
+        checked={settings.trackCycle}
+        onChange={(trackCycle) => set({ trackCycle })}
+      />
+      {settings.trackCycle && (
+        <>
+          <p className="mt-4 mb-3 text-xs leading-relaxed text-muted">
+            {t('settings.cycle.explanation', {
+              luteal: settings.lutealPhaseDays,
+              length: cycle.stats.avgCycleLength,
+              ovulationDay,
+              cycles: cycle.stats.sampleSize > 1 ? t('settings.cycle.nCycles', { count: cycle.stats.sampleSize }) : t('settings.cycle.cycles'),
+            })}
+          </p>
+          <div className="space-y-3">
+            <Field label={t('settings.cycle.defaultLength')} hint={cycle.stats.cycleLengthFromData ? t('settings.cycle.notInUse') : t('settings.cycle.inUse')}>
+              <Stepper onCard value={settings.defaultCycleLength} min={15} max={60} onChange={(v) => set({ defaultCycleLength: v })} />
+            </Field>
+            <Field label={t('settings.cycle.menstruationPhase')} hint={t('settings.cycle.numberOfDays')}>
+              <Stepper onCard value={settings.menstruationPhaseDays} min={1} max={10} onChange={(v) => set({ menstruationPhaseDays: v })} />
+            </Field>
+            <Field label={t('settings.cycle.lutealPhase')} hint={t('settings.cycle.numberOfDays')}>
+              <Stepper onCard value={settings.lutealPhaseDays} min={8} max={18} onChange={(v) => set({ lutealPhaseDays: v })} />
+            </Field>
+          </div>
+        </>
+      )}
     </Card>
   )
 }
 
 function PhaseInfo() {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   return (
     <Card>
       <button type="button" className="flex w-full items-center justify-between text-left" onClick={() => setOpen(!open)}>
-        <span className="text-[15px] font-semibold">Uitleg fases</span>
+        <span className="text-[15px] font-semibold">{t('settings.phaseInfo.title')}</span>
         <ChevronDown size={18} className={cx('text-muted transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
         <div className="animate-fade-in mt-3 space-y-3">
-          {Object.values(PHASES).map((p) => (
+          {PHASE_IDS.map(phaseInfo).map((p) => (
             <div key={p.label} className="rounded-2xl bg-sunken p-3 text-sm leading-relaxed">
               <div className="mb-1 flex items-center gap-2 font-semibold">
                 <span className="size-2.5 rounded-full" style={{ background: p.color }} />
                 {p.label}
               </div>
               <p className="text-muted">
-                <b className="text-ink">Hormonen:</b> {p.hormones}
+                <b className="text-ink">{t('settings.phaseInfo.hormones')}</b> {p.hormones}
               </p>
               <p className="mt-1 text-muted">
-                <b className="text-ink">Klachten:</b> {p.body}
+                <b className="text-ink">{t('settings.phaseInfo.symptoms')}</b> {p.body}
               </p>
             </div>
           ))}
-          <p className="text-xs text-muted">Bij perimenopauze en hormoontherapie is de fase niet betrouwbaar uit alleen de kalender af te leiden.</p>
+          <p className="text-xs text-muted">{t('phaseCaveat')}</p>
         </div>
       )}
     </Card>
   )
 }
 
+function LanguageSettings() {
+  const { t } = useTranslation()
+  const { settings, updateSettings } = useStore()
+  return (
+    <Card title={t('settings.language')}>
+      <LanguagePicker value={settings.language} onChange={(language) => updateSettings((s) => ({ ...s, language }))} />
+    </Card>
+  )
+}
+
 function DataSettings() {
-  const { entries, settings, cycle, today, mergeEntries, replaceAll } = useStore()
+  const { t } = useTranslation()
+  const { entries, settings, cycle, today, replaceAll } = useStore()
   const { storage, saveFile } = usePlatform()
   const { makeBackup, daysSinceBackup } = useBackup()
+  const restore = useRestoreBackup()
   const confirm = useConfirm()
   const toast = useToast()
-  const backupInput = useRef<HTMLInputElement>(null)
-  const excelInput = useRef<HTMLInputElement>(null)
   const [persisted, setPersisted] = useState<boolean>()
 
   useEffect(() => {
     void storage.isPersisted().then(setPersisted)
   }, [storage])
 
-  async function restoreBackup(file: File) {
-    try {
-      const backup = parseBackup(await file.text())
-      const ok = await confirm({
-        title: 'Back-up terugzetten?',
-        message: (
-          <>
-            De back-up van {formatDayMonthYear(backup.exportedAt.slice(0, 10))} bevat <b>{backup.entries.length} dagen</b>. Alle huidige gegevens en instellingen
-            worden vervangen.
-          </>
-        ),
-        confirmLabel: 'Terugzetten',
-        danger: true,
-      })
-      if (!ok) return
-      await replaceAll(backup.entries, backup.settings)
-      toast('Back-up teruggezet')
-    } catch (e) {
-      toast((e as Error).message)
-    }
-  }
-
-  async function importExcel(file: File) {
-    try {
-      const { parseWorkbook } = await import('../lib/excelImport')
-      const result = parseWorkbook(new Uint8Array(await file.arrayBuffer()), today)
-      if (!result.entries.length) {
-        toast('Geen ingevulde dagen gevonden in dit bestand')
-        return
-      }
-      const overlap = result.entries.filter((e) => entries.has(e.date)).length
-      const ok = await confirm({
-        title: 'Excel importeren?',
-        message: (
-          <>
-            <b>{result.entries.length} dagen</b> gevonden ({formatDayMonth(result.entries[0].date)} t/m {formatDayMonth(result.entries.at(-1)!.date)}), waarvan{' '}
-            {result.periodStarts} menstruatiestart{result.periodStarts === 1 ? '' : 's'}.
-            {overlap > 0 && ` Voor ${overlap} dagen die al in de app staan, worden de waarden uit Excel overgenomen.`}
-            {result.skippedFuture > 0 && ` ${result.skippedFuture} vooruit ingevulde dagen in de toekomst worden overgeslagen.`}
-          </>
-        ),
-        confirmLabel: 'Importeren',
-      })
-      if (!ok) return
-      await mergeEntries(result.entries)
-      toast(`${result.entries.length} dagen geïmporteerd`)
-    } catch (e) {
-      toast(`Importeren mislukt: ${(e as Error).message}`)
-    }
-  }
-
   async function clearAll() {
     const ok = await confirm({
-      title: 'Alles wissen?',
-      message: `Alle ${entries.size} ingevulde dagen en je instellingen worden definitief verwijderd. Maak eerst een back-up als je twijfelt.`,
-      confirmLabel: 'Alles wissen',
+      title: t('settings.data.clearTitle'),
+      message: t('settings.data.clearMessage', { count: entries.size }),
+      confirmLabel: t('settings.data.clearConfirm'),
       danger: true,
     })
     if (!ok) return
-    await replaceAll([], DEFAULT_SETTINGS)
-    toast('Alle gegevens zijn gewist')
+    // Starts over with the introduction, in the same language.
+    await replaceAll([], { ...DEFAULT_SETTINGS, language: settings.language })
+    toast(t('settings.data.cleared'))
   }
 
+  const lastBackup =
+    daysSinceBackup === undefined ? t('settings.data.never') : daysSinceBackup === 0 ? t('settings.data.today') : t('common.daysAgo', { count: daysSinceBackup })
+
   return (
-    <Card title="Gegevens">
+    <Card title={t('settings.data.title')}>
       <div className="mb-3 flex items-start gap-3 rounded-2xl bg-sunken p-3 text-sm">
         {persisted ? <ShieldCheck size={20} className="shrink-0 text-emerald-500" /> : <HardDrive size={20} className="shrink-0 text-amber-500" />}
         <div className="flex-1">
-          <p className="font-semibold">{entries.size} dagen opgeslagen op dit apparaat</p>
+          <p className="font-semibold">{t('settings.data.stored', { count: entries.size })}</p>
           <p className="text-xs text-muted">
-            {persisted
-              ? storage.persistedNote
-              : 'Permanente opslag is (nog) niet toegestaan. Installeer de app op je startscherm en maak regelmatig een back-up.'}
-            {' '}Laatste back-up: {daysSinceBackup === undefined ? 'nog nooit' : daysSinceBackup === 0 ? 'vandaag' : `${daysSinceBackup} dagen geleden`}.
+            {persisted ? storage.persistedNote() : t('settings.data.notPersisted')} {t('settings.data.lastBackup', { when: lastBackup })}
           </p>
           {!persisted && (
             <button type="button" className="mt-1 text-xs font-semibold text-rose-500" onClick={() => void storage.requestPersistence().then(setPersisted)}>
-              Permanente opslag aanvragen
+              {t('settings.data.requestPersistence')}
             </button>
           )}
         </div>
       </div>
 
       <div className="space-y-2">
-        <ActionRow icon={<Download size={20} />} title="Back-up maken" sub="Bewaar het bestand bijv. in je cloudopslag" onClick={makeBackup} />
-        <ActionRow icon={<Upload size={20} />} title="Back-up terugzetten" sub="Vervangt alle huidige gegevens" onClick={() => backupInput.current?.click()} />
+        <ActionRow icon={<Download size={20} />} title={t('settings.data.makeBackup')} sub={t('settings.data.makeBackupSub')} onClick={makeBackup} />
+        <ActionRow icon={<Upload size={20} />} title={t('settings.data.restore')} sub={t('settings.data.restoreSub')} onClick={restore.choose} />
         <ActionRow
           icon={<FileSpreadsheet size={20} />}
-          title="Exporteren voor Excel"
-          sub="CSV-bestand, bijv. voor de huisarts of gynaecoloog"
+          title={t('settings.data.exportCsv')}
+          sub={t('settings.data.exportCsvSub')}
           onClick={() => void saveFile(createCsv(entries, settings, cycle), `eb-en-vloed-${today}.csv`)}
         />
-        <ActionRow icon={<FileUp size={20} />} title="Importeren uit Excel" sub="Het oorspronkelijke dagboek (.xlsx)" onClick={() => excelInput.current?.click()} />
-        <ActionRow icon={<Trash2 size={20} />} title="Alles wissen" danger onClick={clearAll} />
+        <ActionRow icon={<Trash2 size={20} />} title={t('settings.data.clear')} danger onClick={clearAll} />
       </div>
-
-      <input
-        ref={backupInput}
-        type="file"
-        accept="application/json,.json"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          e.target.value = ''
-          if (f) void restoreBackup(f)
-        }}
-      />
-      <input
-        ref={excelInput}
-        type="file"
-        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          e.target.value = ''
-          if (f) void importExcel(f)
-        }}
-      />
+      {restore.input}
     </Card>
   )
 }
@@ -532,14 +529,15 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 function Stepper({ value, min, max, onChange, onCard }: { value: number; min: number; max: number; onChange: (v: number) => void; onCard?: boolean }) {
+  const { t } = useTranslation()
   const btn = cx('grid size-9 place-items-center rounded-xl text-ink disabled:opacity-30', onCard ? 'bg-sunken' : 'bg-card')
   return (
     <div className="flex items-center gap-1">
-      <button type="button" className={btn} disabled={value <= min} onClick={() => onChange(value - 1)} aria-label="Minder">
+      <button type="button" className={btn} disabled={value <= min} onClick={() => onChange(value - 1)} aria-label={t('common.less')}>
         <Minus size={16} />
       </button>
       <span className="w-9 text-center text-sm font-semibold tabular-nums">{value}</span>
-      <button type="button" className={btn} disabled={value >= max} onClick={() => onChange(value + 1)} aria-label="Meer">
+      <button type="button" className={btn} disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={t('common.more')}>
         <Plus size={16} />
       </button>
     </div>

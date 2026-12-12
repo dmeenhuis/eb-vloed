@@ -1,12 +1,11 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { formatDayMonth, fromISO, monthGrid } from '../lib/date'
-import { bleedingLevel, PHASES } from '../lib/fields'
+import { bleedingLevel, phaseInfo } from '../lib/fields'
 import { useStore } from '../lib/store'
 import { useSwipe } from '../lib/useSwipe'
 import type { ISODate } from '../lib/types'
 import { cx } from './ui'
-
-const WEEKDAYS = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo']
 
 const BLEEDING_BG = ['', '', 'bg-rose-200 dark:bg-rose-500/35', 'bg-rose-400 text-white', 'bg-rose-600 text-white']
 
@@ -45,13 +44,14 @@ export function MonthGrid({
   /** Whether swiping to the next month is possible. */
   hasNext?: boolean
 }) {
+  const { t } = useTranslation()
   const prefix = monthPrefix(month)
   const swipe = useSwipe<HTMLDivElement>({ page: prefix, onPrev: () => onShift(-1), onNext: hasNext ? () => onShift(1) : undefined })
 
   return (
     <div ref={swipe} className="touch-pan-y touch-pinch-zoom">
       <div className="mb-1 grid grid-cols-7 text-center text-[11px] font-semibold text-muted">
-        {WEEKDAYS.map((d) => (
+        {t('weekdaysShort', { returnObjects: true }).map((d) => (
           <div key={d} className="py-1">
             {d}
           </div>
@@ -79,6 +79,7 @@ function DayCell({
   allowFuture: boolean
   onSelect: (date: ISODate) => void
 }) {
+  const { t } = useTranslation()
   const { today, entries, cycle } = useStore()
   const entry = entries.get(date)
   const info = cycle.infoFor(date)
@@ -93,7 +94,7 @@ function DayCell({
       disabled={future && !allowFuture}
       onClick={() => onSelect(date)}
       className={cx('flex flex-col items-center gap-1 py-0.5 disabled:cursor-default', !inMonth && 'opacity-35')}
-      aria-label={`${formatDayMonth(date)}${info ? `, cyclusdag ${info.cycleDay}` : ''}`}
+      aria-label={info ? t('calendar.dayLabel', { date: formatDayMonth(date), cycleDay: info.cycleDay }) : formatDayMonth(date)}
       aria-current={selected ? 'date' : undefined}
     >
       <span
@@ -110,7 +111,7 @@ function DayCell({
         {entry?.periodStart && <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-card bg-rose-600" />}
       </span>
       <span className="flex h-1.5 w-full items-center justify-center gap-0.5 px-1">
-        {info && <span className="h-1 flex-1 rounded-full" style={{ background: PHASES[info.phase].color, opacity: info.predicted ? 0.3 : 0.85 }} />}
+        {info && <span className="h-1 flex-1 rounded-full" style={{ background: phaseInfo(info.phase).color, opacity: info.predicted ? 0.3 : 0.85 }} />}
         {logged && <span className="size-1.5 shrink-0 rounded-full bg-ink/60" />}
       </span>
     </button>

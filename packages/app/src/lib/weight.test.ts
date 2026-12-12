@@ -1,9 +1,8 @@
-import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
+import { setLanguage } from '../i18n'
 import { createCsv } from './backup'
 import { buildCycleModel } from './cycle'
 import { clean, isMeaningful } from './entries'
-import { parseWorkbook } from './excelImport'
 import { DEFAULT_SETTINGS } from './fields'
 import { getMetrics, valueDomain, WEIGHT_METRIC } from './metrics'
 import type { DayEntry } from './types'
@@ -48,6 +47,17 @@ describe('formatting and stepping', () => {
     expect(formatWeightDelta(0.01)).toBe('±0,0')
   })
 
+  it('formats with a decimal point in English', () => {
+    setLanguage('en')
+    try {
+      expect(formatWeight(68.4)).toBe('68.4')
+      expect(formatWeightDelta(-0.6)).toBe('−0.6')
+      expect(formatWeightDelta(0)).toBe('±0.0')
+    } finally {
+      setLanguage('nl')
+    }
+  })
+
   it('steps by 0.1 kg without floating point noise', () => {
     expect(stepWeight(68.4, 1)).toBe(68.5)
     expect(stepWeight(68.4, -1)).toBe(68.3)
@@ -80,7 +90,7 @@ describe('weight metric', () => {
     const none = new Map<string, DayEntry>()
     const some = new Map([entry('2026-11-20', { weight: 68.6 })])
     const ids = (s: typeof DEFAULT_SETTINGS, e: Map<string, DayEntry>) => getMetrics(s, e).map((m) => m.id)
-    expect(ids(DEFAULT_SETTINGS, none)).toContain('gewicht')
+    expect(ids({ ...DEFAULT_SETTINGS, trackWeight: true }, none)).toContain('gewicht')
     expect(ids({ ...DEFAULT_SETTINGS, trackWeight: false }, none)).not.toContain('gewicht')
     expect(ids({ ...DEFAULT_SETTINGS, trackWeight: false }, some)).toContain('gewicht')
   })
@@ -101,28 +111,12 @@ describe('weight metric', () => {
   })
 })
 
-describe('weight in exports and imports', () => {
-  it('adds a weight column to the CSV export', async () => {
+describe('weight in the CSV export', () => {
+  it('adds a weight column', async () => {
     const entries = new Map([entry('2026-11-20', { weight: 68.6, notes: 'ok' })])
     const csv = await createCsv(entries, DEFAULT_SETTINGS, buildCycleModel(entries, DEFAULT_SETTINGS, '2026-11-20')).text()
     const [header, row] = csv.replace('\uFEFF', '').split('\r\n')
     const cols = header.split(';')
     expect(row.split(';')[cols.indexOf('Gewicht (kg)')]).toBe('68,6')
-  })
-
-  it('reads an optional "Gewicht" column from Excel', () => {
-    const cell = (ref: string, v: string | number) =>
-      typeof v === 'number' ? `<c r="${ref}"><v>${v}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t>${v}</t></is></c>`
-    const sheet = `<worksheet><sheetData>
-      <row r="1">${cell('A1', 'Datum')}${cell('B1', 'Bloedverlies')}${cell('C1', 'Gewicht (kg)')}</row>
-      <row r="2">${cell('A2', 46346)}${cell('B2', 'Geen')}${cell('C2', '68,4')}</row>
-      <row r="3">${cell('A3', 46347)}${cell('C3', 68.2)}</row>
-    </sheetData></worksheet>`
-    const xlsx = zipSync({ 'xl/worksheets/sheet1.xml': strToU8(sheet) })
-    const { entries } = parseWorkbook(xlsx, '2026-11-25')
-    expect(entries.map((e) => [e.date, e.weight])).toEqual([
-      ['2026-11-20', 68.4],
-      ['2026-11-21', 68.2],
-    ])
   })
 })

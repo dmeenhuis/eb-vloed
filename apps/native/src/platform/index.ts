@@ -1,4 +1,5 @@
 import type { Platform } from '@eb-en-vloed/app'
+import './i18n'
 import { saveFile } from './files'
 import { reminders } from './reminders'
 import { storage } from './storage'

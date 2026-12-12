@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { App } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
-import { navigate, type ReminderSettings, type Reminders, type ReminderStatus } from '@eb-en-vloed/app'
+import { i18n, navigate, type ReminderSettings, type Reminders, type ReminderStatus } from '@eb-en-vloed/app'
 
 /**
  * Native reminders are local notifications: the OS fires them at the chosen time and weekdays, also when the app
@@ -19,9 +19,8 @@ const reminderId = (day: number) => 1000 + day
 const REMINDER_IDS = [1, 2, 3, 4, 5, 6, 7].map(reminderId)
 
 const TITLE = 'Eb & Vloed'
-const BODY = 'Hoe was je dag? Vul je dagboek even in.'
 
-const REMINDER_NOTE = 'De herinnering wordt door je telefoon zelf ingepland. Er komt geen server aan te pas en je dagboek blijft op dit apparaat.'
+// Notification texts are taken in the language that is current when (re)scheduling; a language change re-syncs.
 
 let status: ReminderStatus = { state: 'off' }
 const listeners = new Set<() => void>()
@@ -57,7 +56,7 @@ function nextOccurrence({ time, days }: Pick<ReminderSettings, 'time' | 'days'>,
 const notification = (id: number, extra: Partial<LocalNotificationSchema> = {}): LocalNotificationSchema => ({
   id,
   title: TITLE,
-  body: BODY,
+  body: i18n.t('native:reminders.body'),
   channelId: CHANNEL,
   smallIcon: 'ic_stat_notification',
   iconColor: '#e11d48',
@@ -84,8 +83,8 @@ function setup(): Promise<void> {
     if (Capacitor.getPlatform() === 'android') {
       await LocalNotifications.createChannel({
         id: CHANNEL,
-        name: 'Dagelijkse herinnering',
-        description: 'Een melding om je dagboek in te vullen',
+        name: i18n.t('native:reminders.channelName'),
+        description: i18n.t('native:reminders.channelDescription'),
         importance: 4,
         visibility: 1,
       })
@@ -156,7 +155,7 @@ async function sendTestNotification(): Promise<void> {
   await LocalNotifications.schedule({
     notifications: [
       notification(TEST_ID, {
-        body: 'Testmelding: je herinneringen werken!',
+        body: i18n.t('native:reminders.test'),
         extra: { url: '/instellingen' },
         schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true },
       }),
@@ -170,5 +169,5 @@ export const reminders: Reminders = {
   requestPermission: requestReminderPermission,
   sync: syncReminder,
   sendTest: sendTestNotification,
-  note: REMINDER_NOTE,
+  note: () => i18n.t('native:reminders.note'),
 }

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { ReminderSettings, Reminders, ReminderStatus, ReminderSupport } from '@eb-en-vloed/app'
+import { getLanguage, i18n, type ReminderSettings, type Reminders, type ReminderStatus, type ReminderSupport } from '@eb-en-vloed/app'
 import { isIOS, isStandalone } from './device'
 
 const API = import.meta.env.VITE_PUSH_API_URL?.replace(/\/+$/, '')
@@ -10,10 +10,6 @@ function reminderSupport(): ReminderSupport {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported'
   return 'ok'
 }
-
-/** Shown below the reminder settings. */
-const REMINDER_NOTE =
-  'De melding wordt verstuurd door een kleine server. Die kent alleen het tijdstip, je tijdzone en een anonieme push-sleutel; je dagboek blijft op dit apparaat.'
 
 const reminderPermission = (): NotificationPermission => ('Notification' in window ? Notification.permission : 'denied')
 
@@ -58,7 +54,7 @@ const sameKey = (a: ArrayBuffer | null | undefined, b: Uint8Array) => !!a && a.b
 
 async function serviceWorker(): Promise<ServiceWorkerRegistration> {
   const timeout = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error('De service worker is niet actief. Herinneringen werken alleen in de gebouwde app.')), 8000),
+    setTimeout(() => reject(new Error(i18n.t('web:reminders.errors.noServiceWorker'))), 8000),
   )
   return Promise.race([navigator.serviceWorker.ready, timeout])
 }
@@ -75,8 +71,8 @@ async function pushSubscription(reg: ServiceWorkerRegistration): Promise<PushSub
 const currentTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 /**
- * Brings the push subscription on the server in line with the settings. Runs at startup and after every change,
- * so a new time zone, a restored backup or a revoked subscription are picked up automatically.
+ * Brings the push subscription on the server in line with the settings. Runs at startup and after every change (also
+ * of the language), so a new time zone, a restored backup or a revoked subscription are picked up automatically.
  */
 async function reconcile(reminder: ReminderSettings): Promise<void> {
   if (reminderSupport() !== 'ok') return
@@ -105,6 +101,7 @@ async function reconcile(reminder: ReminderSettings): Promise<void> {
     time: reminder.time,
     timezone: currentTimeZone(),
     days: reminder.days,
+    lang: getLanguage(),
   })
   setStatus({ state: 'active', nextAt })
 }
@@ -115,16 +112,16 @@ let queue = Promise.resolve()
 function syncReminder(reminder: ReminderSettings): Promise<void> {
   queue = queue
     .then(() => reconcile(reminder))
-    .catch((e: Error) => setStatus({ state: 'error', message: navigator.onLine ? e.message : 'Geen internetverbinding.' }))
+    .catch((e: Error) => setStatus({ state: 'error', message: navigator.onLine ? e.message : i18n.t('web:reminders.errors.offline') }))
   return queue
 }
 
 async function sendTestNotification(): Promise<void> {
   const reg = await serviceWorker()
   const sub = await reg.pushManager.getSubscription()
-  if (!sub) throw new Error('Herinnering is nog niet actief.')
+  if (!sub) throw new Error(i18n.t('web:reminders.errors.notActive'))
   const result = await api<{ ok: boolean; status?: number }>('/api/test', 'POST', { endpoint: sub.endpoint })
-  if (!result.ok) throw new Error(`De pushdienst weigerde de melding (${result.status ?? 'onbekend'}).`)
+  if (!result.ok) throw new Error(i18n.t('web:reminders.errors.rejected', { status: result.status ?? i18n.t('web:reminders.errors.unknown') }))
 }
 
 /** Daily reminder via Web Push, sent by the push worker (apps/worker). */
@@ -134,5 +131,5 @@ export const reminders: Reminders = {
   requestPermission: requestReminderPermission,
   sync: syncReminder,
   sendTest: sendTestNotification,
-  note: REMINDER_NOTE,
+  note: () => i18n.t('web:reminders.note'),
 }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { SplashScreen } from '@capacitor/splash-screen'
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from '@capacitor/core'
+import { i18n, initialLanguage } from '@eb-en-vloed/app'
+import '../platform/i18n'
 import { firstLoad } from '../platform/storage'
 import { crescentPath, GLYPH_BOX, WAVE_WIDTH, WAVES } from './brand'
 
@@ -85,7 +87,7 @@ export function Splash() {
       </div>
       <div className="splash-title">
         <p>Eb &amp; Vloed</p>
-        <p>Je cyclus, dag voor dag</p>
+        <p>{i18n.getFixedT(initialLanguage(), 'native')('splash.tagline')}</p>
       </div>
     </div>
   )

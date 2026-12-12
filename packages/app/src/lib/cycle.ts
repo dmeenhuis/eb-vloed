@@ -77,7 +77,8 @@ export function phaseFor(cycleDay: number, length: number, menstruationDays: num
 }
 
 export function buildCycleModel(byDate: Map<ISODate, DayEntry>, settings: Settings, todayISO: ISODate): CycleModel {
-  const starts = periodStarts(byDate.values())
+  // Not tracking the cycle: no cycle days, phases or predictions anywhere (period starts stay in the data).
+  const starts = settings.trackCycle ? periodStarts(byDate.values()) : []
 
   const cycles: Cycle[] = starts.map((start, i) => {
     const next = starts[i + 1]

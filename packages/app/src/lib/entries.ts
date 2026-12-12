@@ -1,6 +1,7 @@
+import { isLang } from '../i18n'
 import { scheduledMeds } from './meds'
 import type { DayEntry, MedSchedule, Settings } from './types'
-import { DEFAULT_SETTINGS } from './fields'
+import { DEFAULT_SETTINGS, LEGACY_MEDS, LEGACY_SETTINGS, SETTINGS_VERSION } from './fields'
 
 const hasValues = (o?: object) => !!o && Object.values(o).some((v) => v !== undefined)
 
@@ -45,21 +46,70 @@ export function mergeEntry(existing: DayEntry | undefined, incoming: DayEntry): 
   })
 }
 
-/** Placeholder doses from earlier versions that should be replaced by the current default. */
-const LEGACY_DOSES: Partial<Record<MedSchedule['id'], string>> = { testosteron: 'Dagelijks' }
+/** Placeholder doses from the first version that should be replaced by its default. */
+const LEGACY_DOSES: Partial<Record<string, string>> = { testosteron: 'Dagelijks' }
 
-export function normalizeSettings(s?: Partial<Settings>): Settings {
-  const meds = DEFAULT_SETTINGS.meds.map((def) => {
-    const med = { ...def, ...s?.meds?.find((m) => m.id === def.id) }
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+
+/** The first version always had exactly its three medications; stored values override their defaults. */
+function migrateLegacyMeds(stored: unknown): MedSchedule[] {
+  const list = Array.isArray(stored) ? stored.filter(isObject) : []
+  return LEGACY_MEDS.map((def) => {
+    const med = { ...def, ...list.find((m) => m.id === def.id) } as MedSchedule
     if (med.dose === LEGACY_DOSES[med.id]) med.dose = def.dose
     return med
   })
+}
+
+function normalizeMeds(stored: unknown): MedSchedule[] {
+  if (!Array.isArray(stored)) return []
+  const seen = new Set<string>()
+  return stored.filter(isObject).flatMap((m) => {
+    if (typeof m.id !== 'string' || !m.id || seen.has(m.id)) return []
+    seen.add(m.id)
+    const med = m as unknown as Partial<MedSchedule>
+    return [
+      {
+        id: m.id,
+        name: typeof med.name === 'string' ? med.name : m.id,
+        dose: typeof med.dose === 'string' ? med.dose : '',
+        enabled: med.enabled !== false,
+        type: med.type === 'cyclic' ? 'cyclic' : 'daily',
+        startDate: typeof med.startDate === 'string' ? med.startDate : '2026-01-01',
+        daysOn: typeof med.daysOn === 'number' ? med.daysOn : 14,
+        daysOff: typeof med.daysOff === 'number' ? med.daysOff : 14,
+      },
+    ]
+  })
+}
+
+/**
+ * Brings stored settings (from storage or a backup) to the current format.
+ * - Nothing stored, no diary: a fresh install, which starts with the introduction.
+ * - Nothing stored but there is a diary: the first version, used with its defaults (it only saved settings once
+ *   something was changed).
+ * - Stored without `version`: the first version. Its defaults (her medication, symptoms, Dutch) are the base, so
+ *   nothing changes for its user.
+ */
+export function normalizeSettings(s?: Partial<Settings>, hasEntries = false): Settings {
+  const stored = isObject(s) && Object.keys(s).length > 0 ? s : undefined
+  if (!stored) return hasEntries ? { ...LEGACY_SETTINGS } : { ...DEFAULT_SETTINGS }
+
+  const legacy = typeof stored.version !== 'number'
+  // A first-version install without a diary is effectively new: its settings are then the first version's defaults
+  // (that's what its "Alles wissen" stored), not choices of a user, so start fresh with the introduction.
+  if (legacy && !hasEntries) return { ...DEFAULT_SETTINGS }
+  const base = legacy ? LEGACY_SETTINGS : DEFAULT_SETTINGS
   return {
-    ...DEFAULT_SETTINGS,
-    ...s,
-    meds,
-    symptoms: Array.isArray(s?.symptoms) ? s.symptoms : DEFAULT_SETTINGS.symptoms,
-    customSymptoms: Array.isArray(s?.customSymptoms) ? s.customSymptoms : [],
-    reminder: { ...DEFAULT_SETTINGS.reminder, ...s?.reminder },
+    ...base,
+    ...stored,
+    version: SETTINGS_VERSION,
+    language: isLang(stored.language) ? stored.language : legacy ? 'nl' : undefined,
+    onboarded: legacy || stored.onboarded !== false,
+    trackCycle: stored.trackCycle !== false,
+    meds: legacy ? migrateLegacyMeds(stored.meds) : normalizeMeds(stored.meds),
+    symptoms: Array.isArray(stored.symptoms) ? stored.symptoms : base.symptoms,
+    customSymptoms: Array.isArray(stored.customSymptoms) ? stored.customSymptoms : [],
+    reminder: { ...base.reminder, ...stored.reminder },
   }
 }

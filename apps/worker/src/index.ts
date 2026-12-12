@@ -21,17 +21,30 @@ interface Row {
   days: string
   next_at: number
   last_test_at: number | null
+  lang: Lang
 }
+
+type Lang = 'nl' | 'en'
+const LANGS: Lang[] = ['nl', 'en']
 
 interface Notification {
   title: string
   body: string
   url: string
   tag: string
+  lang: Lang
 }
 
-const REMINDER: Notification = { title: 'Eb & Vloed', body: 'Hoe was je dag? Vul je dagboek even in.', url: './#/', tag: 'daily-reminder' }
-const TEST: Notification = { title: 'Eb & Vloed', body: 'Testmelding: je herinneringen werken!', url: './#/instellingen', tag: 'test' }
+const REMINDER: Record<Lang, Notification> = {
+  nl: { title: 'Eb & Vloed', body: 'Hoe was je dag? Vul je dagboek even in.', url: './#/', tag: 'daily-reminder', lang: 'nl' },
+  en: { title: 'Eb & Vloed', body: 'How was your day? Take a moment to fill in your diary.', url: './#/', tag: 'daily-reminder', lang: 'en' },
+}
+const TEST: Record<Lang, Notification> = {
+  nl: { title: 'Eb & Vloed', body: 'Testmelding: je herinneringen werken!', url: './#/instellingen', tag: 'test', lang: 'nl' },
+  en: { title: 'Eb & Vloed', body: 'Test notification: your reminders work!', url: './#/instellingen', tag: 'test', lang: 'en' },
+}
+
+const langOf = (row: Row): Lang => (LANGS.includes(row.lang) ? row.lang : 'nl')
 
 /** Reminders that are more than this late (e.g. after an outage) are skipped instead of sent. */
 const MAX_LATENESS_MS = 2 * 60 * 60 * 1000
@@ -91,7 +104,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 // --- API ---
 
 async function saveSubscription(env: Env, body: unknown): Promise<{ nextAt: number }> {
-  const { subscription, schedule } = parseSubscriptionRequest(body)
+  const { subscription, schedule, lang } = parseSubscriptionRequest(body)
   const id = await idFor(subscription.endpoint)
   const now = Date.now()
   const nextAt = nextOccurrence(schedule, now)
@@ -103,11 +116,11 @@ async function saveSubscription(env: Env, body: unknown): Promise<{ nextAt: numb
   }
 
   await env.DB.prepare(
-    `INSERT INTO subscriptions (id, endpoint, p256dh, auth, time, timezone, days, next_at, created_at, updated_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
-     ON CONFLICT (id) DO UPDATE SET p256dh = ?3, auth = ?4, time = ?5, timezone = ?6, days = ?7, next_at = ?8, updated_at = ?9`,
+    `INSERT INTO subscriptions (id, endpoint, p256dh, auth, time, timezone, days, next_at, created_at, updated_at, lang)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10)
+     ON CONFLICT (id) DO UPDATE SET p256dh = ?3, auth = ?4, time = ?5, timezone = ?6, days = ?7, next_at = ?8, updated_at = ?9, lang = ?10`,
   )
-    .bind(id, subscription.endpoint, subscription.keys.p256dh, subscription.keys.auth, schedule.time, schedule.timezone, schedule.days.join(','), nextAt, now)
+    .bind(id, subscription.endpoint, subscription.keys.p256dh, subscription.keys.auth, schedule.time, schedule.timezone, schedule.days.join(','), nextAt, now, lang)
     .run()
 
   return { nextAt }
@@ -122,7 +135,7 @@ async function sendTest(env: Env, body: unknown): Promise<{ ok: boolean; status?
   if (row.last_test_at && now - row.last_test_at < TEST_COOLDOWN_MS) throw new HttpError(429, 'Wait a moment before sending another test')
   await env.DB.prepare('UPDATE subscriptions SET last_test_at = ? WHERE id = ?').bind(now, row.id).run()
 
-  const result = await sendPush(env, row, TEST, 60)
+  const result = await sendPush(env, row, TEST[langOf(row)], 60)
   if (result.gone) await env.DB.prepare('DELETE FROM subscriptions WHERE id = ?').bind(row.id).run()
   return { ok: result.ok, status: result.status }
 }
@@ -139,7 +152,7 @@ export async function sendDueReminders(env: Env, now: number): Promise<{ sent: n
       if (now - row.next_at > MAX_LATENESS_MS) {
         stats.skipped++
       } else {
-        const result = await sendPush(env, row, REMINDER, REMINDER_TTL_S)
+        const result = await sendPush(env, row, REMINDER[langOf(row)], REMINDER_TTL_S)
         if (result.gone) {
           stats.removed++
           updates.push(env.DB.prepare('DELETE FROM subscriptions WHERE id = ?').bind(row.id))
@@ -215,12 +228,13 @@ function scheduleOf(row: Row): Schedule {
 
 const BASE64URL = /^[A-Za-z0-9_-]+={0,2}$/
 
-export function parseSubscriptionRequest(body: unknown): { subscription: PushSubscription; schedule: Schedule } {
+export function parseSubscriptionRequest(body: unknown): { subscription: PushSubscription; schedule: Schedule; lang: Lang } {
   const b = body as {
     subscription?: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }
     time?: unknown
     timezone?: unknown
     days?: unknown
+    lang?: unknown
   }
   const endpoint = b?.subscription?.endpoint
   const p256dh = b?.subscription?.keys?.p256dh
@@ -236,6 +250,8 @@ export function parseSubscriptionRequest(body: unknown): { subscription: PushSub
   return {
     subscription: { endpoint, expirationTime: null, keys: { p256dh, auth } },
     schedule: { time: b.time, timezone: b.timezone, days: (days as Weekday[]).sort() },
+    // Optional: older app versions don't send it.
+    lang: LANGS.includes(b.lang as Lang) ? (b.lang as Lang) : 'nl',
   }
 }
 

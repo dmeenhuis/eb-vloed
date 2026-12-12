@@ -1,0 +1,15 @@
+{
+  "storage": {
+    "persistedNote": "Je gegevens staan in de database van de app op dit apparaat; het systeem ruimt ze niet zomaar op."
+  },
+  "reminders": {
+    "note": "De herinnering wordt door je telefoon zelf ingepland. Er komt geen server aan te pas en je dagboek blijft op dit apparaat.",
+    "body": "Hoe was je dag? Vul je dagboek even in.",
+    "test": "Testmelding: je herinneringen werken!",
+    "channelName": "Dagelijkse herinnering",
+    "channelDescription": "Een melding om je dagboek in te vullen"
+  },
+  "splash": {
+    "tagline": "Je cyclus, dag voor dag"
+  }
+}

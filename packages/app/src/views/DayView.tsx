@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Droplet, HardDrive, ListChecks, Pencil, Sparkles } from 'lucide-react'
 import { CycleCard } from '../components/CycleCard'
 import { DatePickerSheet } from '../components/DatePickerSheet'
@@ -6,23 +7,18 @@ import { SymptomPicker } from '../components/SymptomPicker'
 import { WeightCard } from '../components/WeightCard'
 import { Button, Card, cx, Switch, useToast } from '../components/ui'
 import { addDays, diffDays, formatDayMonth, formatDayMonthYear, formatWeekday, relativeDayLabel } from '../lib/date'
-import { BLEEDING_OPTIONS, isBleeding, SCORE_COLORS, SCORES, SYMPTOM_COLORS } from '../lib/fields'
-import { SYMPTOM_LEVELS, symptomLabel } from '../lib/symptoms'
+import { BLEEDING_OPTIONS, bleedingLabel, isBleeding, SCORE_COLORS, SCORE_IDS, scoreLabel, scoreWords, SYMPTOM_COLORS } from '../lib/fields'
+import { symptomLabel } from '../lib/symptoms'
 import { medStatus, medTaken } from '../lib/meds'
 import { dayPath, navigate } from '../lib/route'
 import { useStore } from '../lib/store'
 import { useBackup } from '../lib/useBackup'
 import { useSwipe } from '../lib/useSwipe'
 import { usePlatform } from '../platform'
-import type { Bleeding, DayEntry, ISODate, ScoreId } from '../lib/types'
-
-const SCORE_WORDS: Record<ScoreId, string[]> = {
-  energie: ['', 'Heel laag', 'Laag', 'Gemiddeld', 'Goed', 'Heel goed'],
-  stemming: ['', 'Heel slecht', 'Slecht', 'Gemiddeld', 'Goed', 'Heel goed'],
-  slaap: ['', 'Heel slecht', 'Slecht', 'Gemiddeld', 'Goed', 'Heel goed'],
-}
+import type { Bleeding, DayEntry, ISODate } from '../lib/types'
 
 export function DayView({ date: requested }: { date?: ISODate }) {
+  const { t } = useTranslation()
   const { today, entries, cycle, settings, updateEntry } = useStore()
   const { InstallHint } = usePlatform()
   const date = requested && requested <= today ? requested : today
@@ -39,50 +35,53 @@ export function DayView({ date: requested }: { date?: ISODate }) {
 
   const prev = entries.get(addDays(date, -1))
   const info = cycle.infoFor(date)
-  const suggestStart = isBleeding(entry?.bleeding) && !entry?.periodStart && !isBleeding(prev?.bleeding) && (!info || info.cycleDay > 10)
+  const { trackCycle } = settings
+  const suggestStart = trackCycle && isBleeding(entry?.bleeding) && !entry?.periodStart && !isBleeding(prev?.bleeding) && (!info || info.cycleDay > 10)
 
   return (
     <div ref={swipe} className="space-y-4 touch-pan-y touch-pinch-zoom">
       <DayHeader date={date} today={today} onGo={go} />
       {date === today && InstallHint && <InstallHint />}
       {date === today && <BackupReminder />}
-      <CycleCard date={date} />
+      {trackCycle && <CycleCard date={date} />}
 
-      <Card title={<Title done={!!entry?.bleeding}>Bloedverlies</Title>}>
+      <Card title={<Title done={!!entry?.bleeding}>{t('day.bleeding')}</Title>}>
         <BleedingPicker value={entry?.bleeding} onChange={(bleeding) => update((e) => ({ ...e, bleeding }))} />
         {suggestStart && (
           <div className="animate-slide-up mt-3 flex items-center gap-3 rounded-2xl bg-rose-500/10 p-3">
             <Sparkles size={20} className="shrink-0 text-rose-500" />
-            <p className="flex-1 text-sm leading-snug">Is dit de eerste dag van een nieuwe menstruatie?</p>
+            <p className="flex-1 text-sm leading-snug">{t('day.isFirstDay')}</p>
             <Button variant="primary" className="min-h-9 px-3" onClick={() => update((e) => ({ ...e, periodStart: true }))}>
-              Ja, dag 1
+              {t('day.yesDayOne')}
             </Button>
           </div>
         )}
-        <label className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-sunken px-4 py-3">
-          <span>
-            <span className="block text-sm font-semibold">Eerste dag menstruatie</span>
-            <span className="block text-xs text-muted">Start een nieuwe cyclus (dag 1)</span>
-          </span>
-          <Switch label="Eerste dag menstruatie" checked={!!entry?.periodStart} onChange={(v) => update((e) => ({ ...e, periodStart: v || undefined }))} />
-        </label>
+        {trackCycle && (
+          <label className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-sunken px-4 py-3">
+            <span>
+              <span className="block text-sm font-semibold">{t('day.periodStart')}</span>
+              <span className="block text-xs text-muted">{t('day.periodStartHint')}</span>
+            </span>
+            <Switch label={t('day.periodStart')} checked={!!entry?.periodStart} onChange={(v) => update((e) => ({ ...e, periodStart: v || undefined }))} />
+          </label>
+        )}
       </Card>
 
       <MedsCard date={date} entry={entry} update={update} />
 
       <Card
-        title={<Title done={SCORES.every((s) => entry?.scores?.[s.id] !== undefined)}>Hoe voel je je?</Title>}
+        title={<Title done={SCORE_IDS.every((id) => entry?.scores?.[id] !== undefined)}>{t('day.howDoYouFeel')}</Title>}
         action={<CopyYesterday date={date} prev={prev} update={update} />}
       >
-        <p className="-mt-1 mb-3 text-xs text-muted">1 = heel laag / slecht · 5 = heel goed</p>
+        <p className="-mt-1 mb-3 text-xs text-muted">{t('day.scoreScale')}</p>
         <div className="space-y-4">
-          {SCORES.map((s) => (
+          {SCORE_IDS.map((id) => (
             <ScoreRow
-              key={s.id}
-              label={s.label}
-              value={entry?.scores?.[s.id]}
-              words={SCORE_WORDS[s.id]}
-              onChange={(v) => update((e) => ({ ...e, scores: { ...e.scores, [s.id]: v } }))}
+              key={id}
+              label={scoreLabel(id)}
+              value={entry?.scores?.[id]}
+              words={scoreWords(id)}
+              onChange={(v) => update((e) => ({ ...e, scores: { ...e.scores, [id]: v } }))}
             />
           ))}
         </div>
@@ -94,7 +93,7 @@ export function DayView({ date: requested }: { date?: ISODate }) {
 
       <NotesCard key={`notes-${date}`} date={date} initial={entry?.notes ?? ''} />
 
-      <p className="pb-2 text-center text-xs text-muted">Alles wordt direct op dit apparaat opgeslagen.</p>
+      <p className="pb-2 text-center text-xs text-muted">{t('day.savedLocally')}</p>
     </div>
   )
 }
@@ -113,22 +112,23 @@ function Title({ children, done }: { children: ReactNode; done?: boolean }) {
 }
 
 function DayHeader({ date, today, onGo }: { date: ISODate; today: ISODate; onGo: (d: ISODate) => void }) {
+  const { t } = useTranslation()
   const [picking, setPicking] = useState(false)
   const rel = relativeDayLabel(date, today)
   const navBtn = 'grid size-11 place-items-center rounded-full bg-card text-ink shadow-sm disabled:opacity-30'
   return (
     <header className="flex items-center gap-2 pt-1">
-      <button type="button" className={navBtn} onClick={() => onGo(addDays(date, -1))} aria-label="Vorige dag">
+      <button type="button" className={navBtn} onClick={() => onGo(addDays(date, -1))} aria-label={t('day.prevDay')}>
         <ChevronLeft size={22} />
       </button>
       <button
         type="button"
         onClick={() => setPicking(true)}
         aria-haspopup="dialog"
-        aria-label={`${formatWeekday(date)} ${formatDayMonthYear(date)}, kies een andere dag`}
+        aria-label={t('day.chooseDay', { label: `${formatWeekday(date)} ${formatDayMonthYear(date)}` })}
         className="min-w-0 flex-1 rounded-2xl py-0.5 text-center transition active:bg-sunken"
       >
-        <span className="block text-xs font-semibold tracking-wide text-rose-500 uppercase">{rel ?? `${diffDays(date, today)} dagen geleden`}</span>
+        <span className="block text-xs font-semibold tracking-wide text-rose-500 uppercase">{rel ?? t('common.daysAgo', { count: diffDays(date, today) })}</span>
         <span className="flex items-center justify-center gap-1 text-xl font-bold tracking-tight">
           <span className="truncate">
             {formatWeekday(date)} {date.slice(0, 4) === today.slice(0, 4) ? formatDayMonth(date) : formatDayMonthYear(date)}
@@ -146,7 +146,7 @@ function DayHeader({ date, today, onGo }: { date: ISODate; today: ISODate; onGo:
         }}
       />
       {date < today ? (
-        <button type="button" className={navBtn} onClick={() => onGo(addDays(date, 1))} aria-label="Volgende dag">
+        <button type="button" className={navBtn} onClick={() => onGo(addDays(date, 1))} aria-label={t('day.nextDay')}>
           <ChevronRight size={22} />
         </button>
       ) : (
@@ -157,17 +157,18 @@ function DayHeader({ date, today, onGo }: { date: ISODate; today: ISODate; onGo:
 }
 
 function BackupReminder() {
+  const { t } = useTranslation()
   const { makeBackup, daysSinceBackup, backupDue } = useBackup()
   if (!backupDue) return null
   return (
     <div className="flex items-center gap-3 rounded-3xl bg-amber-400/15 p-4">
       <HardDrive size={22} className="shrink-0 text-amber-600 dark:text-amber-400" />
       <p className="flex-1 text-sm leading-snug">
-        {daysSinceBackup === undefined ? 'Je hebt nog geen back-up gemaakt.' : `Laatste back-up: ${daysSinceBackup} dagen geleden.`}
-        <span className="block text-xs text-muted">Je gegevens staan alleen op dit apparaat.</span>
+        {daysSinceBackup === undefined ? t('day.noBackupYet') : t('day.lastBackup', { count: daysSinceBackup })}
+        <span className="block text-xs text-muted">{t('day.onlyOnDevice')}</span>
       </p>
       <Button variant="primary" className="min-h-9 px-3" onClick={makeBackup}>
-        Back-up
+        {t('day.backup')}
       </Button>
     </div>
   )
@@ -190,7 +191,7 @@ function BleedingPicker({ value, onChange }: { value?: Bleeding; onChange: (b?: 
             )}
           >
             <BleedingIcon level={o.level} selected={selected} />
-            {o.label}
+            {bleedingLabel(o.id)}
           </button>
         )
       })}
@@ -212,12 +213,13 @@ function BleedingIcon({ level, selected }: { level: number; selected: boolean })
 }
 
 function MedsCard({ date, entry, update }: { date: ISODate; entry?: DayEntry; update: (fn: (e: DayEntry) => DayEntry) => void }) {
+  const { t } = useTranslation()
   const { settings } = useStore()
   const meds = settings.meds.filter((m) => m.enabled)
   if (!meds.length) return null
   return (
-    <Card title="Medicatie" action={!entry?.meds && <span className="text-xs text-muted">Volgens schema</span>}>
-      <div className={cx('grid gap-2', meds.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
+    <Card title={t('meds.title')} action={!entry?.meds && <span className="text-xs text-muted">{t('meds.bySchedule')}</span>}>
+      <div className={cx('grid gap-2', meds.length % 3 === 0 ? 'grid-cols-3' : 'grid-cols-2')}>
         {meds.map((m) => {
           const taken = medTaken(m, date, entry)
           const status = medStatus(m, date)
@@ -243,7 +245,7 @@ function MedsCard({ date, entry, update }: { date: ISODate; entry?: DayEntry; up
               </span>
               <span className="w-full truncate text-sm font-semibold">{m.name}</span>
               <span className="line-clamp-2 w-full text-[11px] leading-snug text-muted">{status.hint ?? m.dose}</span>
-              {deviates && <span className="mt-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">{taken ? 'Extra' : 'Overgeslagen'}</span>}
+              {deviates && <span className="mt-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">{taken ? t('meds.extra') : t('meds.skipped')}</span>}
             </button>
           )
         })}
@@ -253,6 +255,7 @@ function MedsCard({ date, entry, update }: { date: ISODate; entry?: DayEntry; up
 }
 
 function CopyYesterday({ date, prev, update }: { date: ISODate; prev?: DayEntry; update: (fn: (e: DayEntry) => DayEntry) => void }) {
+  const { t } = useTranslation()
   const toast = useToast()
   const hasData = !!(prev?.scores || prev?.symptoms)
   if (!hasData) return null
@@ -262,10 +265,10 @@ function CopyYesterday({ date, prev, update }: { date: ISODate; prev?: DayEntry;
       className="flex items-center gap-1.5 rounded-full bg-sunken px-3 py-1.5 text-xs font-semibold text-muted"
       onClick={() => {
         update((e) => ({ ...e, scores: { ...prev!.scores }, symptoms: { ...prev!.symptoms } }))
-        toast(`Scores van ${formatDayMonth(addDays(date, -1))} overgenomen`)
+        toast(t('day.copiedScores', { date: formatDayMonth(addDays(date, -1)) }))
       }}
     >
-      <Copy size={13} /> Zoals gisteren
+      <Copy size={13} /> {t('day.likeYesterday')}
     </button>
   )
 }
@@ -300,6 +303,7 @@ function ScoreRow({ label, value, words, onChange }: { label: string; value?: nu
 }
 
 function SymptomsCard({ entry, update }: { entry?: DayEntry; update: (fn: (e: DayEntry) => DayEntry) => void }) {
+  const { t } = useTranslation()
   const { settings } = useStore()
   const [picking, setPicking] = useState(false)
   const tracked = settings.symptoms
@@ -309,7 +313,7 @@ function SymptomsCard({ entry, update }: { entry?: DayEntry; update: (fn: (e: Da
 
   return (
     <Card
-      title={<Title done={shown.length > 0 && shown.every((id) => entry?.symptoms?.[id] !== undefined)}>Klachten</Title>}
+      title={<Title done={shown.length > 0 && shown.every((id) => entry?.symptoms?.[id] !== undefined)}>{t('day.symptoms')}</Title>}
       action={
         tracked.length > 0 && (
           <button
@@ -317,7 +321,7 @@ function SymptomsCard({ entry, update }: { entry?: DayEntry; update: (fn: (e: Da
             className="rounded-full bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400"
             onClick={() => update((e) => ({ ...e, symptoms: { ...e.symptoms, ...Object.fromEntries(tracked.map((id) => [id, 0])) } }))}
           >
-            Geen klachten
+            {t('day.noSymptoms')}
           </button>
         )
       }
@@ -334,7 +338,7 @@ function SymptomsCard({ entry, update }: { entry?: DayEntry; update: (fn: (e: Da
           ))}
         </div>
       ) : (
-        <p className="text-sm text-muted">Je houdt nog geen klachten bij. Kies welke klachten je dagelijks wilt scoren.</p>
+        <p className="text-sm text-muted">{t('day.noSymptomsTracked')}</p>
       )}
       <button
         type="button"
@@ -342,7 +346,7 @@ function SymptomsCard({ entry, update }: { entry?: DayEntry; update: (fn: (e: Da
         className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-2xl py-2 text-sm font-semibold text-rose-500 active:bg-sunken"
       >
         {shown.length > 0 ? <Pencil size={15} /> : <ListChecks size={16} />}
-        {shown.length > 0 ? 'Klachten aanpassen' : 'Klachten kiezen'}
+        {shown.length > 0 ? t('day.editSymptoms') : t('day.chooseSymptoms')}
       </button>
       <SymptomPicker open={picking} onClose={() => setPicking(false)} />
     </Card>
@@ -350,11 +354,12 @@ function SymptomsCard({ entry, update }: { entry?: DayEntry; update: (fn: (e: Da
 }
 
 function SymptomRow({ label, value, onChange }: { label: string; value?: number; onChange: (v?: number) => void }) {
+  const { t } = useTranslation()
   return (
     <div>
       <div className="mb-1.5 text-sm font-semibold">{label}</div>
       <div className="grid grid-cols-4 gap-1.5">
-        {SYMPTOM_LEVELS.map((word, n) => {
+        {t('symptomLevels', { returnObjects: true }).map((word, n) => {
           const selected = value === n
           return (
             <button
@@ -376,6 +381,7 @@ function SymptomRow({ label, value, onChange }: { label: string; value?: number;
 }
 
 function NotesCard({ date, initial }: { date: ISODate; initial: string }) {
+  const { t } = useTranslation()
   const { updateEntry } = useStore()
   const [text, setText] = useState(initial)
   const pending = useRef<string | null>(null)
@@ -394,7 +400,7 @@ function NotesCard({ date, initial }: { date: ISODate; initial: string }) {
   useEffect(() => flush, [flush])
 
   return (
-    <Card title={<Title done={!!initial.trim()}>Overige klachten / notities</Title>}>
+    <Card title={<Title done={!!initial.trim()}>{t('day.notes')}</Title>}>
       <textarea
         value={text}
         onChange={(e) => {
@@ -403,7 +409,7 @@ function NotesCard({ date, initial }: { date: ISODate; initial: string }) {
         }}
         onBlur={flush}
         rows={3}
-        placeholder="Hoe was je dag? Bijzonderheden, andere klachten…"
+        placeholder={t('day.notesPlaceholder')}
         className="min-h-24 w-full resize-none rounded-2xl bg-sunken p-3 text-base leading-relaxed outline-none placeholder:text-muted/70 focus:ring-2 focus:ring-rose-500/50 [field-sizing:content]"
       />
     </Card>

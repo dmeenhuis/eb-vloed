@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { CapacitorSQLite, SQLiteConnection, type capSQLiteSet, type SQLiteDBConnection } from '@capacitor-community/sqlite'
-import type { DayEntry, Settings, Storage } from '@eb-en-vloed/app'
+import { i18n, type DayEntry, type Settings, type Storage } from '@eb-en-vloed/app'
 
 /**
  * Native storage: a SQLite database in the app's own data directory (iOS: Library/CapacitorDatabase, Android: the
@@ -82,7 +82,7 @@ const sqliteStorage: Storage = {
     ]),
   requestPersistence: async () => true,
   isPersisted: async () => true,
-  persistedNote: 'Je gegevens staan in de database van de app op dit apparaat; het systeem ruimt ze niet zomaar op.',
+  persistedNote: () => i18n.t('native:storage.persistedNote'),
 }
 
 /** In a plain browser (`pnpm dev`, to preview the app shell) nothing is stored: a reload starts empty. */
@@ -99,7 +99,7 @@ function memoryStorage(): Storage {
     replaceAll: (list, s) => (entries.clear(), list.forEach((e) => entries.set(e.date, e)), (settings = s), done),
     requestPersistence: async () => undefined,
     isPersisted: async () => false,
-    persistedNote: '',
+    persistedNote: () => '',
   }
 }
 

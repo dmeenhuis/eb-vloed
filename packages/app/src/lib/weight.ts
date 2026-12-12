@@ -1,3 +1,4 @@
+import { locale } from '../i18n'
 import type { DayEntry, ISODate } from './types'
 
 export const WEIGHT_MIN = 20
@@ -26,15 +27,21 @@ export function parseWeight(text: string): number | undefined {
   return n >= WEIGHT_MIN && n <= WEIGHT_MAX ? n : undefined
 }
 
-const formatter = new Intl.NumberFormat('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const formatters = new Map<string, Intl.NumberFormat>()
+const formatter = () => {
+  const loc = locale()
+  let f = formatters.get(loc)
+  if (!f) formatters.set(loc, (f = new Intl.NumberFormat(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })))
+  return f
+}
 
-export const formatWeight = (kg: number) => formatter.format(kg)
+export const formatWeight = (kg: number) => formatter().format(kg)
 
-/** "+0,3" / "−0,3" / "±0,0" */
+/** "+0,3" / "−0,3" / "±0,0" (with the decimal separator of the current language) */
 export function formatWeightDelta(kg: number): string {
   const d = round1(kg)
-  if (d === 0) return '±0,0'
-  return `${d > 0 ? '+' : '−'}${formatter.format(Math.abs(d))}`
+  if (d === 0) return `±${formatter().format(0)}`
+  return `${d > 0 ? '+' : '−'}${formatter().format(Math.abs(d))}`
 }
 
 export function stepWeight(kg: number, direction: 1 | -1): number {

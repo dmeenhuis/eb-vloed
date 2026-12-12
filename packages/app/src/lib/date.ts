@@ -1,3 +1,4 @@
+import { i18n, locale } from '../i18n'
 import type { ISODate } from './types'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -32,28 +33,35 @@ export function isValidISO(iso: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(iso) && toISO(fromISO(iso)) === iso
 }
 
-const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('nl-NL', opts)
-const weekdayLong = fmt({ weekday: 'long' })
-const dayMonth = fmt({ day: 'numeric', month: 'long' })
-const dayMonthShort = fmt({ day: 'numeric', month: 'short' })
-const dayMonthYear = fmt({ day: 'numeric', month: 'long', year: 'numeric' })
-const monthYear = fmt({ month: 'long', year: 'numeric' })
-const weekdayShort = fmt({ weekday: 'short' })
+const formatters = new Map<string, Intl.DateTimeFormat>()
+const fmt = (opts: Intl.DateTimeFormatOptions) => {
+  const key = `${locale()}|${JSON.stringify(opts)}`
+  let f = formatters.get(key)
+  if (!f) formatters.set(key, (f = new Intl.DateTimeFormat(locale(), opts)))
+  return f
+}
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-export const formatWeekday = (iso: ISODate) => cap(weekdayLong.format(fromISO(iso)))
-export const formatWeekdayShort = (iso: ISODate) => weekdayShort.format(fromISO(iso)).replace('.', '')
-export const formatDayMonth = (iso: ISODate) => dayMonth.format(fromISO(iso))
-export const formatDayMonthShort = (iso: ISODate) => dayMonthShort.format(fromISO(iso)).replace('.', '')
-export const formatDayMonthYear = (iso: ISODate) => dayMonthYear.format(fromISO(iso))
-export const formatMonthYear = (d: Date) => cap(monthYear.format(d))
+export const formatWeekday = (iso: ISODate) => cap(fmt({ weekday: 'long' }).format(fromISO(iso)))
+export const formatWeekdayShort = (iso: ISODate) => fmt({ weekday: 'short' }).format(fromISO(iso)).replace('.', '')
+export const formatDayMonth = (iso: ISODate) => fmt({ day: 'numeric', month: 'long' }).format(fromISO(iso))
+export const formatDayMonthShort = (iso: ISODate) => fmt({ day: 'numeric', month: 'short' }).format(fromISO(iso)).replace('.', '')
+export const formatDayMonthYear = (iso: ISODate) => fmt({ day: 'numeric', month: 'long', year: 'numeric' }).format(fromISO(iso))
+export const formatMonthYear = (d: Date) => cap(fmt({ month: 'long', year: 'numeric' }).format(d))
+export const formatTime = (at: number | Date) => fmt({ hour: '2-digit', minute: '2-digit' }).format(at)
+export const formatDateTime = (at: number | Date) =>
+  fmt({ day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(at).replace('.', '')
+
+/** Number with the decimal separator of the current language. */
+export const formatNumber = (n: number, decimals = 1) =>
+  new Intl.NumberFormat(locale(), { minimumFractionDigits: 0, maximumFractionDigits: decimals }).format(n)
 
 export function relativeDayLabel(iso: ISODate, ref: ISODate = today()): string | undefined {
   const d = diffDays(ref, iso)
-  if (d === 0) return 'Vandaag'
-  if (d === -1) return 'Gisteren'
-  if (d === -2) return 'Eergisteren'
+  if (d === 0) return i18n.t('common.today')
+  if (d === -1) return i18n.t('common.yesterday')
+  if (d === -2) return i18n.t('common.dayBeforeYesterday')
   return undefined
 }
 

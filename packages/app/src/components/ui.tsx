@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 
 export function cx(...classes: (string | false | null | undefined)[]) {
@@ -199,6 +200,7 @@ export function Modal({
   /** Fixed (near) full height, e.g. for long lists, so the sheet doesn't resize while filtering. */
   tall?: boolean
 }) {
+  const { t } = useTranslation()
   const sheet = useRef<HTMLDivElement>(null)
   const header = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
@@ -235,7 +237,7 @@ export function Modal({
           <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-ink/20 sm:hidden" aria-hidden />
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold">{title}</h2>
-            <button type="button" onClick={onClose} aria-label="Sluiten" className="-mr-2 grid size-10 place-items-center rounded-full text-muted">
+            <button type="button" onClick={onClose} aria-label={t('common.close')} className="-mr-2 grid size-10 place-items-center rounded-full text-muted">
               <X size={20} />
             </button>
           </div>
@@ -263,6 +265,7 @@ const ToastContext = createContext<(msg: string) => void>(() => {})
 export const useToast = () => useContext(ToastContext)
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
   const [confirm, setConfirm] = useState<(ConfirmOptions & { resolve: (v: boolean) => void }) | null>(null)
   const [toast, setToast] = useState<{ msg: string; id: number } | null>(null)
   const timer = useRef<number | undefined>(undefined)
@@ -286,9 +289,9 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         <Modal open={!!confirm} onClose={() => close(false)} title={confirm?.title ?? ''}>
           <div className="text-sm leading-relaxed text-muted">{confirm?.message}</div>
           <div className="mt-5 grid grid-cols-2 gap-2">
-            <Button onClick={() => close(false)}>Annuleren</Button>
+            <Button onClick={() => close(false)}>{t('common.cancel')}</Button>
             <Button variant={confirm?.danger ? 'danger' : 'primary'} onClick={() => close(true)}>
-              {confirm?.confirmLabel ?? 'Doorgaan'}
+              {confirm?.confirmLabel ?? t('common.continue')}
             </Button>
           </div>
         </Modal>

@@ -1,0 +1,33 @@
+{
+  "storage": {
+    "persistedNote": "Persistent storage is on: the browser won't simply clear your data."
+  },
+  "reminders": {
+    "note": "The notification is sent by a small server. It only knows the time, your time zone, your language and an anonymous push key; your diary stays on this device.",
+    "errors": {
+      "noServiceWorker": "The service worker is not active. Reminders only work in the built app.",
+      "offline": "No internet connection.",
+      "notActive": "The reminder is not active yet.",
+      "rejected": "The push service rejected the notification ({{status}}).",
+      "unknown": "unknown"
+    }
+  },
+  "install": {
+    "prompt": "Install the app on your home screen: it opens with one tap and your data is kept more safely.",
+    "button": "Install",
+    "iosTitle": "Add the app to your home screen",
+    "tap": "1. Tap",
+    "share": "Share",
+    "choose": "2. Choose",
+    "addToHome": "Add to Home Screen",
+    "open": "3. From now on, open the app with its icon",
+    "why": "Do this before you start: on iPhone, the app on your home screen has its own storage, separate from Safari. Data in Safari itself may be deleted after a week without use."
+  },
+  "update": {
+    "title": "New version available",
+    "body": "Reload to use the latest version.",
+    "later": "Later",
+    "reload": "Reload",
+    "busy": "Reloading…"
+  }
+}

@@ -1,9 +1,16 @@
+import type { Lang } from '../i18n'
+
 /** Local calendar date in the form YYYY-MM-DD. */
 export type ISODate = string
 
+// Ids are stored in the user's data: never rename them (labels come from the i18n dictionaries).
 export type Bleeding = 'geen' | 'spotting' | 'licht' | 'gemiddeld' | 'hevig'
 
-export type MedId = 'progesteron' | 'lenzetto' | 'testosteron'
+/**
+ * Stable key of a medication in `DayEntry.meds`. Presets have fixed ids; added medication gets `med-<slug>`.
+ * 'lenzetto' is the estradiol of the first version and must keep working.
+ */
+export type MedId = string
 export type ScoreId = 'energie' | 'stemming' | 'slaap'
 
 export interface DayEntry {
@@ -22,6 +29,7 @@ export interface DayEntry {
 
 export interface MedSchedule {
   id: MedId
+  /** Shown as entered by the user. */
   name: string
   dose: string
   enabled: boolean
@@ -33,6 +41,14 @@ export interface MedSchedule {
 }
 
 export interface Settings {
+  /** Version of the settings format; missing in settings stored by the first version. See normalizeSettings. */
+  version: number
+  /** Undefined: follow the device language. */
+  language?: Lang
+  /** False until a new user has gone through the introduction. */
+  onboarded: boolean
+  /** Cycle day, phase and period predictions. */
+  trackCycle: boolean
   meds: MedSchedule[]
   /** Used for predictions until there is enough own data. */
   defaultCycleLength: number

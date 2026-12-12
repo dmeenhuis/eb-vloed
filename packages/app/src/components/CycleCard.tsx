@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ChevronDown, Droplet } from 'lucide-react'
 import { diffDays, formatDayMonth } from '../lib/date'
-import { PHASES } from '../lib/fields'
+import { phaseInfo } from '../lib/fields'
 import { phaseFor } from '../lib/cycle'
 import { useStore } from '../lib/store'
 import type { ISODate, Phase } from '../lib/types'
@@ -21,7 +22,7 @@ export function CycleBar({ length, menstruationDays, marker, thin }: { length: n
     <div className="relative">
       <div className={cx('flex gap-0.5 overflow-hidden rounded-full', thin ? 'h-1.5' : 'h-2.5')}>
         {segments.map((s, i) => (
-          <div key={i} style={{ flexGrow: s.count, background: PHASES[s.phase].color }} className="opacity-80" />
+          <div key={i} style={{ flexGrow: s.count, background: phaseInfo(s.phase).color }} className="opacity-80" />
         ))}
       </div>
       {marker !== undefined && (
@@ -35,6 +36,7 @@ export function CycleBar({ length, menstruationDays, marker, thin }: { length: n
 }
 
 export function CycleCard({ date }: { date: ISODate }) {
+  const { t } = useTranslation()
   const { cycle, today } = useStore()
   const [open, setOpen] = useState(false)
   const info = cycle.infoFor(date)
@@ -43,26 +45,24 @@ export function CycleCard({ date }: { date: ISODate }) {
     return (
       <section className="rounded-3xl bg-gradient-to-br from-rose-400 to-rose-600 p-5 text-white shadow-lg shadow-rose-500/20">
         <div className="flex items-center gap-2 text-sm font-medium text-white/80">
-          <Droplet size={16} /> Cyclus
+          <Droplet size={16} /> {t('cycleCard.cycle')}
         </div>
-        <p className="mt-2 text-lg leading-snug font-semibold">Nog geen menstruatiestart bekend</p>
-        <p className="mt-1 text-sm text-white/85">
-          Zet bij de eerste dag van je menstruatie de schakelaar <b>Eerste dag menstruatie</b> aan. Of importeer je Excel-bestand via Instellingen.
-        </p>
+        <p className="mt-2 text-lg leading-snug font-semibold">{t('cycleCard.noStart')}</p>
+        <p className="mt-1 text-sm text-white/85">{t('cycleCard.noStartHint')}</p>
       </section>
     )
   }
 
-  const phase = PHASES[info.phase]
+  const phase = phaseInfo(info.phase)
   const next = cycle.stats.nextPeriod
   const daysUntil = next ? diffDays(today, next) : undefined
   const isCurrent = date === today
 
   let subline: string | undefined
-  if (isCurrent && info.overdue) subline = `Menstruatie ${info.cycleDay - info.length} ${info.cycleDay - info.length === 1 ? 'dag' : 'dagen'} later dan gemiddeld`
+  if (isCurrent && info.overdue) subline = t('cycleCard.overdue', { count: info.cycleDay - info.length })
   else if (isCurrent && daysUntil !== undefined && info.phase !== 'menstruatie')
-    subline = daysUntil <= 1 ? 'Menstruatie verwacht rond morgen' : `Menstruatie verwacht over ±${daysUntil} dagen (${formatDayMonth(next!)})`
-  else if (!isCurrent) subline = `Cyclus gestart op ${formatDayMonth(info.cycleStart)}`
+    subline = daysUntil <= 1 ? t('cycleCard.expectedTomorrow') : t('cycleCard.expectedIn', { days: daysUntil, date: formatDayMonth(next!) })
+  else if (!isCurrent) subline = t('cycleCard.startedOn', { date: formatDayMonth(info.cycleStart) })
 
   return (
     <section
@@ -71,12 +71,12 @@ export function CycleCard({ date }: { date: ISODate }) {
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-sm font-medium text-white/80">Cyclusdag</div>
+          <div className="text-sm font-medium text-white/80">{t('cycleCard.cycleDay')}</div>
           <div className="text-5xl leading-none font-bold tracking-tight">{info.cycleDay}</div>
         </div>
         <div className="text-right">
           <div className="inline-flex items-center rounded-full bg-white/20 px-3 py-1 text-sm font-semibold backdrop-blur">{phase.label}</div>
-          <div className="mt-1 text-xs text-white/75">schatting</div>
+          <div className="mt-1 text-xs text-white/75">{t('cycleCard.estimate')}</div>
         </div>
       </div>
       {subline && <p className="mt-3 text-sm font-medium text-white/90">{subline}</p>}
@@ -84,20 +84,19 @@ export function CycleCard({ date }: { date: ISODate }) {
         <CycleBar length={Math.max(info.length, info.cycleDay)} menstruationDays={info.menstruationDays} marker={info.cycleDay} />
       </div>
       <button type="button" onClick={() => setOpen(!open)} className="mt-3 -mb-1 flex items-center gap-1 text-sm font-medium text-white/90">
-        Wat kun je verwachten?
+        {t('cycleCard.whatToExpect')}
         <ChevronDown size={16} className={cx('transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
         <div className="animate-fade-in mt-2 space-y-2 text-sm leading-relaxed text-white/90">
           <p>
-            <b>Hormonen:</b> {phase.hormones}
+            <b>{t('cycleCard.hormones')}</b> {phase.hormones}
           </p>
           <p>
-            <b>Veelvoorkomend:</b> {phase.body}
+            <b>{t('cycleCard.common')}</b> {phase.body}
           </p>
           <p className="text-xs text-white/70">
-            Geschat op basis van een cycluslengte van {info.length} dagen (ovulatie rond dag {info.ovulationDay}). Bij perimenopauze en hormoontherapie is de
-            fase niet betrouwbaar uit alleen de kalender af te leiden.
+            {t('cycleCard.basedOn', { length: info.length, ovulationDay: info.ovulationDay })} {t('phaseCaveat')}
           </p>
         </div>
       )}

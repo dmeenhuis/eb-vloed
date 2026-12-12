@@ -25,6 +25,7 @@
     "@types/react-dom": "catalog:",
     "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-react": "catalog:",
+    "i18next": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

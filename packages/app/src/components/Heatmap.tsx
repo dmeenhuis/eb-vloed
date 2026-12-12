@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
-import { bleedingLevel, PHASES } from '../lib/fields'
+import { useTranslation } from 'react-i18next'
+import { bleedingLevel, phaseInfo } from '../lib/fields'
 import { medTaken } from '../lib/meds'
 import { getMetrics } from '../lib/metrics'
 import { formatWeight } from '../lib/weight'
@@ -10,7 +11,6 @@ import { valueColor } from './Charts'
 import { cx } from './ui'
 
 const BLEED_COLORS = ['', '#fecdd3', '#fda4af', '#fb7185', '#e11d48']
-const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
 
 interface Row {
   label: string
@@ -18,7 +18,9 @@ interface Row {
 }
 
 export function Heatmap({ dates }: { dates: ISODate[] }) {
+  const { t } = useTranslation()
   const { entries, settings, cycle } = useStore()
+  const { trackCycle } = settings
   const scroller = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
@@ -28,7 +30,7 @@ export function Heatmap({ dates }: { dates: ISODate[] }) {
 
   const rows: Row[] = [
     {
-      label: 'Bloedverlies',
+      label: t('day.bleeding'),
       cell: (_, e) => {
         const l = bleedingLevel(e?.bleeding)
         return e?.bleeding ? { color: l ? BLEED_COLORS[l] : undefined, text: l ? undefined : '–' } : undefined
@@ -55,14 +57,19 @@ export function Heatmap({ dates }: { dates: ISODate[] }) {
     ),
   ]
 
+  const months = t('monthsShort', { returnObjects: true })
   const labelCls = 'flex h-6 items-center truncate text-[11px] font-medium text-muted'
 
   return (
     <div className="flex">
       <div className="w-[7.5rem] shrink-0 space-y-px pr-2">
-        <div className={labelCls}>Datum</div>
-        <div className={labelCls}>Cyclusdag</div>
-        <div className="h-1.5" />
+        <div className={labelCls}>{t('heatmap.date')}</div>
+        {trackCycle && (
+          <>
+            <div className={labelCls}>{t('heatmap.cycleDay')}</div>
+            <div className="h-1.5" />
+          </>
+        )}
         {rows.map((r) => (
           <div key={r.label} className={labelCls}>
             {r.label}
@@ -81,15 +88,19 @@ export function Heatmap({ dates }: { dates: ISODate[] }) {
                 type="button"
                 onClick={() => navigate(dayPath(d))}
                 className={cx('flex w-6 shrink-0 flex-col gap-px', e?.periodStart && 'rounded-md bg-rose-500/10')}
-                aria-label={`Ga naar ${d}`}
+                aria-label={t('heatmap.goTo', { date: d })}
               >
                 <span className={cx('flex h-6 flex-col items-center justify-center text-[10px] leading-none', day === 1 ? 'font-bold text-ink' : 'text-muted')}>
-                  {day === 1 ? MONTHS[Number(d.slice(5, 7)) - 1] : day}
+                  {day === 1 ? months[Number(d.slice(5, 7)) - 1] : day}
                 </span>
-                <span className="flex h-6 items-center justify-center text-[10px] font-semibold" style={{ color: info ? PHASES[info.phase].color : undefined }}>
-                  {info?.cycleDay ?? ''}
-                </span>
-                <span className="h-1.5 rounded-full" style={{ background: info ? PHASES[info.phase].color : 'transparent', opacity: 0.8 }} />
+                {trackCycle && (
+                  <>
+                    <span className="flex h-6 items-center justify-center text-[10px] font-semibold" style={{ color: info ? phaseInfo(info.phase).color : undefined }}>
+                      {info?.cycleDay ?? ''}
+                    </span>
+                    <span className="h-1.5 rounded-full" style={{ background: info ? phaseInfo(info.phase).color : 'transparent', opacity: 0.8 }} />
+                  </>
+                )}
                 {rows.map((r) => {
                   const c = r.cell(d, e)
                   return (
