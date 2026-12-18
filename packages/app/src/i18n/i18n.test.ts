@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, newMed } from '../lib/fields'
 import { buildCycleModel } from '../lib/cycle'
 import { createCsv } from '../lib/backup'
@@ -100,15 +100,22 @@ describe('CSV export', () => {
   })
 
   it('exports the dose of each day, also after a dose change', async () => {
-    const days = new Map<string, DayEntry>([
-      ['2026-12-10', { date: '2026-12-10', updatedAt: 0, notes: 'before' }],
-      ['2026-12-12', { date: '2026-12-12', updatedAt: 0, notes: 'after' }],
-    ])
-    const med = withDose(newMed('med-tibolon', 'Tibolon', '2026-11-01', '2,5 mg'), '5 mg', '2026-12-11')
-    const s = { ...DEFAULT_SETTINGS, meds: [med] }
-    const [header, ...lines] = (await createCsv(days, s, buildCycleModel(days, s, '2026-12-12')).text()).replace('\uFEFF', '').split('\r\n')
-    const col = header.split(';').indexOf('Tibolon dosering')
-    expect(lines.map((l) => l.split(';')[col])).toEqual(['2,5 mg', '', '5 mg'])
+    // The export runs up to today.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 12, 12))
+    try {
+      const days = new Map<string, DayEntry>([
+        ['2026-12-10', { date: '2026-12-10', updatedAt: 0, notes: 'before' }],
+        ['2026-12-12', { date: '2026-12-12', updatedAt: 0, notes: 'after' }],
+      ])
+      const med = withDose(newMed('med-tibolon', 'Tibolon', '2026-11-01', '2,5 mg'), '5 mg', '2026-12-11')
+      const s = { ...DEFAULT_SETTINGS, meds: [med] }
+      const [header, ...lines] = (await createCsv(days, s, buildCycleModel(days, s, '2026-12-12')).text()).replace('\uFEFF', '').split('\r\n')
+      const col = header.split(';').indexOf('Tibolon dosering')
+      expect(lines.map((l) => l.split(';')[col])).toEqual(['2,5 mg', '', '5 mg'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('leaves out the cycle columns when the cycle is not tracked', async () => {
