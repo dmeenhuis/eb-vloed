@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS, newMed } from '../lib/fields'
 import { buildCycleModel } from '../lib/cycle'
 import { createCsv } from '../lib/backup'
 import { formatDayMonth, relativeDayLabel } from '../lib/date'
+import { withDose } from '../lib/meds'
 import type { DayEntry } from '../lib/types'
 import en from '../locales/en.json'
 import nl from '../locales/nl.json'
@@ -90,12 +91,24 @@ describe('CSV export', () => {
     setLanguage('en')
     try {
       const [header, row] = await rows()
-      expect(header.split(',').slice(0, 6)).toEqual(['Date', 'Period started?', 'Cycle day', 'Phase (estimate)', 'Bleeding', 'Tibolon taken?'])
-      expect(row).toMatch(/^2026-11-20,Yes,1,Period,Heavy,Yes,/)
+      expect(header.split(',').slice(0, 7)).toEqual(['Date', 'Period started?', 'Cycle day', 'Phase (estimate)', 'Bleeding', 'Tibolon taken?', 'Tibolon dose'])
+      expect(row).toMatch(/^2026-11-20,Yes,1,Period,Heavy,Yes,,/)
       expect(row).toMatch(/,68\.6,"a, b"$/)
     } finally {
       setLanguage('nl')
     }
+  })
+
+  it('exports the dose of each day, also after a dose change', async () => {
+    const days = new Map<string, DayEntry>([
+      ['2026-12-10', { date: '2026-12-10', updatedAt: 0, notes: 'before' }],
+      ['2026-12-12', { date: '2026-12-12', updatedAt: 0, notes: 'after' }],
+    ])
+    const med = withDose(newMed('med-tibolon', 'Tibolon', '2026-11-01', '2,5 mg'), '5 mg', '2026-12-11')
+    const s = { ...DEFAULT_SETTINGS, meds: [med] }
+    const [header, ...lines] = (await createCsv(days, s, buildCycleModel(days, s, '2026-12-12')).text()).replace('\uFEFF', '').split('\r\n')
+    const col = header.split(';').indexOf('Tibolon dosering')
+    expect(lines.map((l) => l.split(';')[col])).toEqual(['2,5 mg', '', '5 mg'])
   })
 
   it('leaves out the cycle columns when the cycle is not tracked', async () => {

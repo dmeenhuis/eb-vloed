@@ -67,3 +67,33 @@ export function valueDomain(metric: Metric, values: number[]): Domain {
 export const dateRange = (from: string, to: string) => Array.from({ length: Math.max(diffDays(from, to) + 1, 0) }, (_, i) => addDays(from, i))
 
 export const shortDate = formatDayMonthShort
+
+/** Days before and after a dose change that are compared. */
+export const COMPARE_DAYS = 14
+/** Fewer filled-in days than this on either side: too little to compare. */
+export const COMPARE_MIN_DAYS = 3
+
+export interface Average {
+  avg?: number
+  /** Days with a value. */
+  days: number
+}
+
+export function averageOf(metric: Metric, entries: Map<ISODate, DayEntry>, dates: ISODate[]): Average {
+  const values = dates.flatMap((d) => {
+    const v = metric.get(entries.get(d))
+    return v === undefined ? [] : [v]
+  })
+  return { avg: values.length ? values.reduce((a, b) => a + b, 0) / values.length : undefined, days: values.length }
+}
+
+/**
+ * Average of a metric in the COMPARE_DAYS before a date and from that date on (up to today), e.g. around a dose change.
+ * `enough` is false when either side has fewer than COMPARE_MIN_DAYS filled-in days.
+ */
+export function compareAround(metric: Metric, entries: Map<ISODate, DayEntry>, date: ISODate, today: ISODate) {
+  const before = averageOf(metric, entries, dateRange(addDays(date, -COMPARE_DAYS), addDays(date, -1)))
+  const lastAfter = addDays(date, COMPARE_DAYS - 1)
+  const after = averageOf(metric, entries, dateRange(date, lastAfter < today ? lastAfter : today))
+  return { before, after, enough: before.days >= COMPARE_MIN_DAYS && after.days >= COMPARE_MIN_DAYS }
+}

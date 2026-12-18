@@ -27,17 +27,34 @@ export interface DayEntry {
   updatedAt: number
 }
 
+export interface DoseChangeRecord {
+  /** First day of the new dose. */
+  date: ISODate
+  /** The dose before this change. */
+  previous: string
+  /** Why it changed, e.g. advice of the doctor. */
+  note?: string
+}
+
 export interface MedSchedule {
   id: MedId
   /** Shown as entered by the user. */
   name: string
+  /** The current dose. */
   dose: string
+  /**
+   * Dose changes, oldest first: from `date` on the dose changed; `previous` is the dose that applied before it.
+   * Dates before the first change use its `previous`; see doseOn and the other dose functions in meds.ts.
+   */
+  doseChanges?: DoseChangeRecord[]
   enabled: boolean
-  type: 'daily' | 'cyclic'
+  type: 'daily' | 'cyclic' | 'weekly'
   /** Anchor date of a cyclic schedule (first "on" day). */
   startDate: ISODate
   daysOn: number
   daysOff: number
+  /** Days of a weekly schedule, e.g. twice a week. 1 = Monday … 7 = Sunday, sorted, at least one. */
+  weekdays: number[]
 }
 
 export interface Settings {

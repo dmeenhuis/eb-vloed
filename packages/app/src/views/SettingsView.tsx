@@ -1,15 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Bell, BellOff, ChevronDown, Download, FileSpreadsheet, HardDrive, ListChecks, Loader, Minus, Plus, Send, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
+import { Bell, BellOff, ChevronDown, Download, FileSpreadsheet, FileText, HardDrive, ListChecks, Loader, Minus, Pencil, Plus, Send, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
 import { AddMedSheet } from '../components/AddMedSheet'
+import { DoseChangeSheet } from '../components/DoseChangeSheet'
+import { ReportSheet } from '../components/ReportSheet'
 import { LanguagePicker } from '../components/LanguagePicker'
 import { SymptomPicker } from '../components/SymptomPicker'
 import { Button, Card, cx, Switch, useConfirm, useToast } from '../components/ui'
 import { i18n } from '../i18n'
 import { createCsv } from '../lib/backup'
-import { addDays, formatDateTime, formatDayMonth, formatTime, formatWeekday, relativeDayLabel, toISO } from '../lib/date'
+import { addDays, formatDateTime, formatDayMonth, formatDayMonthYear, formatTime, formatWeekday, relativeDayLabel, toISO, weekdayName } from '../lib/date'
 import { DEFAULT_SETTINGS, newMed, PHASE_IDS, phaseInfo } from '../lib/fields'
-import { dosePlaceholder, medStatus } from '../lib/meds'
+import { dosePlaceholder, medDoseChanges, medStatus, nextWeeklyDay, plannedDoseChange, withDose } from '../lib/meds'
 import { useStore } from '../lib/store'
 import { symptomLabel } from '../lib/symptoms'
 import { useBackup, useRestoreBackup } from '../lib/useBackup'
@@ -42,8 +44,12 @@ function MedsSettings() {
   const { settings, updateSettings, today } = useStore()
   const confirm = useConfirm()
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<{ medId: string; index: number }>()
   const setMed = (id: MedSchedule['id'], patch: Partial<MedSchedule>) =>
     updateSettings((s) => ({ ...s, meds: s.meds.map((m) => (m.id === id ? { ...m, ...patch } : m)) }))
+  // Takes effect from today; days before keep the dose they had (see withDose).
+  const setDose = (id: MedSchedule['id'], dose: string) =>
+    updateSettings((s) => ({ ...s, meds: s.meds.map((m) => (m.id === id ? withDose(m, dose, today) : m)) }))
 
   async function remove(med: MedSchedule) {
     const ok = await confirm({
@@ -62,6 +68,7 @@ function MedsSettings() {
         {settings.meds.length === 0 && <p className="rounded-2xl bg-sunken p-3 text-sm text-muted">{t('settings.meds.none')}</p>}
         {settings.meds.map((m) => {
           const status = medStatus(m, today)
+          const planned = plannedDoseChange(m, today)
           return (
             <div key={m.id} className="rounded-2xl bg-sunken p-3">
               <div className="flex items-center gap-3">
@@ -75,25 +82,54 @@ function MedsSettings() {
               </div>
               {m.enabled && (
                 <div className="mt-3 space-y-3">
-                  <Field label={t('settings.meds.dose')}>
+                  <Field
+                    label={t('settings.meds.dose')}
+                    hint={planned ? t('settings.meds.dosePlanned', { date: formatDayMonth(planned.date) }) : t('settings.meds.doseFromToday')}
+                  >
                     <input
                       value={m.dose}
-                      onChange={(e) => setMed(m.id, { dose: e.target.value })}
+                      onChange={(e) => setDose(m.id, e.target.value)}
                       placeholder={dosePlaceholder(m.id)}
                       aria-label={t('settings.meds.doseOf', { name: m.name })}
                       className="w-full max-w-56 min-w-0 rounded-xl bg-card px-3 py-2 text-right text-base outline-none focus:ring-2 focus:ring-rose-500/50"
                     />
                   </Field>
+                  {m.doseChanges && (
+                    <ul className="-mt-1 space-y-1">
+                      {medDoseChanges(m)
+                        .reverse()
+                        .map((c) => (
+                          <li key={c.date}>
+                            <button
+                              type="button"
+                              onClick={() => setEditing({ medId: m.id, index: c.index })}
+                              className="flex w-full items-start gap-2 rounded-xl bg-card px-3 py-2 text-left text-xs"
+                            >
+                              <span className="min-w-0 flex-1">
+                                <span className="block">
+                                  <b>{t('settings.meds.doseChange.since', { date: formatDayMonthYear(c.date) })}</b> · {c.from || '–'} → {c.to || '–'}
+                                  {c.date > today && <span className="ml-1.5 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">{t('settings.meds.doseChange.planned')}</span>}
+                                </span>
+                                {c.note && <span className="mt-0.5 block text-muted italic">{c.note}</span>}
+                              </span>
+                              <Pencil size={13} className="mt-0.5 shrink-0 text-muted" />
+                            </button>
+                          </li>
+                        ))}
+                    </ul>
+                  )}
                   <Field label={t('settings.meds.schedule')}>
                     <Segmented
                       value={m.type}
                       options={[
                         { value: 'daily', label: t('settings.meds.daily') },
                         { value: 'cyclic', label: t('settings.meds.cyclic') },
+                        { value: 'weekly', label: t('settings.meds.weekly') },
                       ]}
                       onChange={(type) => setMed(m.id, { type })}
                     />
                   </Field>
+                  {m.type === 'weekly' && <WeeklySchedule med={m} onChange={(weekdays) => setMed(m.id, { weekdays })} />}
                   {m.type === 'cyclic' && (
                     <>
                       <Field label={t('settings.meds.firstDay')}>
@@ -139,7 +175,57 @@ function MedsSettings() {
         meds={settings.meds}
         onAdd={(id, name) => updateSettings((s) => ({ ...s, meds: [...s.meds, newMed(id, name, today)] }))}
       />
+      <DoseChangeSheet medId={editing?.medId ?? ''} index={editing?.index} onClose={() => setEditing(undefined)} />
     </Card>
+  )
+}
+
+function WeeklySchedule({ med, onChange }: { med: MedSchedule; onChange: (weekdays: number[]) => void }) {
+  const { t } = useTranslation()
+  const { today } = useStore()
+  const next = nextWeeklyDay(med, today)
+
+  function toggle(day: number) {
+    const days = med.weekdays.includes(day) ? med.weekdays.filter((d) => d !== day) : [...med.weekdays, day].sort()
+    if (days.length) onChange(days)
+  }
+
+  return (
+    <>
+      <WeekdayPicker label={t('settings.meds.weekdays')} days={med.weekdays} onToggle={toggle} />
+      {next && (
+        <p className="rounded-xl bg-card px-3 py-2 text-xs text-muted">
+          {t('settings.meds.nextDose')}{' '}
+          <b className="text-ink">{relativeDayLabel(next, today)?.toLowerCase() ?? (next === addDays(today, 1) ? t('common.tomorrow') : `${weekdayName(next)} ${formatDayMonth(next)}`)}</b>
+        </p>
+      )}
+    </>
+  )
+}
+
+function WeekdayPicker({ label, days, onToggle, onCard }: { label: string; days: number[]; onToggle: (day: number) => void; onCard?: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <div>
+      <span className="mb-1.5 block text-sm">{label}</span>
+      <div className="grid grid-cols-7 gap-1">
+        {t('weekdaysShort', { returnObjects: true }).map((name, i) => {
+          const day = i + 1
+          const on = days.includes(day)
+          return (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onToggle(day)}
+              className={cx('h-10 rounded-xl text-xs font-semibold transition', on ? 'bg-rose-500 text-white' : onCard ? 'bg-sunken text-muted' : 'bg-card text-muted')}
+            >
+              {name}
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 
@@ -293,26 +379,7 @@ function ReminderSettings() {
               className="rounded-xl bg-sunken px-3 py-2 text-base outline-none focus:ring-2 focus:ring-rose-500/50"
             />
           </Field>
-          <div>
-            <span className="mb-1.5 block text-sm">{t('settings.reminder.days')}</span>
-            <div className="grid grid-cols-7 gap-1">
-              {t('weekdaysShort', { returnObjects: true }).map((label, i) => {
-                const day = i + 1
-                const on = reminder.days.includes(day)
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => toggleDay(day)}
-                    className={cx('h-10 rounded-xl text-xs font-semibold transition', on ? 'bg-rose-500 text-white' : 'bg-sunken text-muted')}
-                  >
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          <WeekdayPicker label={t('settings.reminder.days')} days={reminder.days} onToggle={toggleDay} onCard />
 
           <div className="flex items-start gap-2 rounded-2xl bg-sunken p-3 text-sm">
             {status.state === 'active' && (
@@ -450,6 +517,7 @@ function DataSettings() {
   const confirm = useConfirm()
   const toast = useToast()
   const [persisted, setPersisted] = useState<boolean>()
+  const [reporting, setReporting] = useState(false)
 
   useEffect(() => {
     void storage.isPersisted().then(setPersisted)
@@ -497,9 +565,11 @@ function DataSettings() {
           sub={t('settings.data.exportCsvSub')}
           onClick={() => void saveFile(createCsv(entries, settings, cycle), `eb-en-vloed-${today}.csv`)}
         />
+        <ActionRow icon={<FileText size={20} />} title={t('settings.data.report')} sub={t('settings.data.reportSub')} onClick={() => setReporting(true)} />
         <ActionRow icon={<Trash2 size={20} />} title={t('settings.data.clear')} danger onClick={clearAll} />
       </div>
       {restore.input}
+      <ReportSheet open={reporting} onClose={() => setReporting(false)} />
     </Card>
   )
 }

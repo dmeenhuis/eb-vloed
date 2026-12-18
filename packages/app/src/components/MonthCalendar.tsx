@@ -35,18 +35,25 @@ export function MonthGrid({
   selected,
   allowFuture = false,
   hasNext = true,
+  hasPrev = true,
+  min,
+  max,
 }: {
   month: Month
   onShift: (n: number) => void
   onSelect: (date: ISODate) => void
   selected?: ISODate
   allowFuture?: boolean
-  /** Whether swiping to the next month is possible. */
+  /** Whether swiping to the next / previous month is possible. */
   hasNext?: boolean
+  hasPrev?: boolean
+  /** Days outside this range can't be selected. */
+  min?: ISODate
+  max?: ISODate
 }) {
   const { t } = useTranslation()
   const prefix = monthPrefix(month)
-  const swipe = useSwipe<HTMLDivElement>({ page: prefix, onPrev: () => onShift(-1), onNext: hasNext ? () => onShift(1) : undefined })
+  const swipe = useSwipe<HTMLDivElement>({ page: prefix, onPrev: hasPrev ? () => onShift(-1) : undefined, onNext: hasNext ? () => onShift(1) : undefined })
 
   return (
     <div ref={swipe} className="touch-pan-y touch-pinch-zoom">
@@ -59,7 +66,15 @@ export function MonthGrid({
       </div>
       <div className="grid grid-cols-7 gap-y-1">
         {monthGrid(month.y, month.m).map((d) => (
-          <DayCell key={d} date={d} inMonth={d.startsWith(prefix)} selected={d === selected} allowFuture={allowFuture} onSelect={onSelect} />
+          <DayCell
+            key={d}
+            date={d}
+            inMonth={d.startsWith(prefix)}
+            selected={d === selected}
+            allowFuture={allowFuture}
+            outOfRange={(!!min && d < min) || (!!max && d > max)}
+            onSelect={onSelect}
+          />
         ))}
       </div>
     </div>
@@ -71,12 +86,14 @@ function DayCell({
   inMonth,
   selected,
   allowFuture,
+  outOfRange,
   onSelect,
 }: {
   date: ISODate
   inMonth: boolean
   selected: boolean
   allowFuture: boolean
+  outOfRange: boolean
   onSelect: (date: ISODate) => void
 }) {
   const { t } = useTranslation()
@@ -91,9 +108,9 @@ function DayCell({
   return (
     <button
       type="button"
-      disabled={future && !allowFuture}
+      disabled={(future && !allowFuture) || outOfRange}
       onClick={() => onSelect(date)}
-      className={cx('flex flex-col items-center gap-1 py-0.5 disabled:cursor-default', !inMonth && 'opacity-35')}
+      className={cx('flex flex-col items-center gap-1 py-0.5 disabled:cursor-default', outOfRange ? 'opacity-25' : !inMonth && 'opacity-35')}
       aria-label={info ? t('calendar.dayLabel', { date: formatDayMonth(date), cycleDay: info.cycleDay }) : formatDayMonth(date)}
       aria-current={selected ? 'date' : undefined}
     >

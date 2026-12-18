@@ -63,6 +63,14 @@ need it.
 - **Medication**: a list the user manages (presets estradiol, progesterone, testosterone, or any name; the brand goes
   in the dose). Each medication has a stable id that keys `DayEntry.meds`: presets have fixed ids, others
   `med-<slug of the name>`, so removing and re-adding one reconnects its history.
+  Dose changes are kept per medication (`doseChanges`: date, previous dose, optional note; see `lib/meds.ts`), so past
+  days keep the dose they had. A change starts today; its date (also a planned date in the future) and note can be
+  edited in the settings. The CSV export
+  has a dose column per medication; the trend chart in the overview marks changes with a dotted line and compares the
+  selected metric in the 14 days before and after each change (`compareAround` in `lib/metrics.ts`).
+- **Report for the doctor** (`lib/report.ts`, `components/Report.tsx`): a standalone HTML page with medication, dose
+  changes (before/after averages), averages, cycle and charts over a chosen period, shared like the CSV and printable
+  from any browser. Rendered with `react-dom/server`, which is only loaded when a report is made.
 - **Cycle tracking** can be turned off (e.g. after menopause): no cycle day, phases or predictions; bleeding can still
   be logged.
 - **Languages** ([i18next](https://www.i18next.com) + react-i18next, set up in `packages/app/src/i18n/`): the texts are

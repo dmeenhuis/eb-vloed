@@ -49,11 +49,14 @@ export function TrendChart({
   metric,
   entries,
   infoFor,
+  markers = [],
 }: {
   dates: ISODate[]
   metric: Metric
   entries: Map<ISODate, DayEntry>
   infoFor: (d: ISODate) => DayCycleInfo | null
+  /** Days to mark with a dotted line at their start, e.g. the first day of a new dose. */
+  markers?: ISODate[]
 }) {
   const { t } = useTranslation()
   const n = dates.length
@@ -77,6 +80,17 @@ export function TrendChart({
         isBleeding(entries.get(d)?.bleeding) ? <rect key={d} x={PAD.l + i * step} y={PAD.t} width={step} height={PLOT_H} fill="#f43f5e" opacity={0.12} /> : null,
       )}
       <YGrid domain={domain} />
+      {[...new Set(markers)].map((d) => {
+        const i = dates.indexOf(d)
+        if (i < 0) return null
+        const mx = PAD.l + i * step
+        return (
+          <g key={d} opacity={0.55}>
+            <line x1={mx} x2={mx} y1={PAD.t} y2={H - PAD.b} stroke="var(--ink)" strokeWidth={1.25} strokeDasharray="2 3" />
+            <circle cx={mx} cy={PAD.t} r={2.5} fill="var(--ink)" />
+          </g>
+        )
+      })}
       {dates.map((d, i) => {
         const info = infoFor(d)
         return info ? <rect key={d} x={PAD.l + i * step} y={H - PAD.b + 6} width={step + 0.3} height={4} fill={phaseInfo(info.phase).color} opacity={0.8} /> : null

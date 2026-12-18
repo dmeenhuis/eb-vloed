@@ -1,7 +1,8 @@
 import { isLang } from '../i18n'
+import { addDays, isValidISO } from './date'
 import { scheduledMeds } from './meds'
-import type { DayEntry, MedSchedule, Settings } from './types'
-import { DEFAULT_SETTINGS, LEGACY_MEDS, LEGACY_SETTINGS, SETTINGS_VERSION } from './fields'
+import type { DayEntry, DoseChangeRecord, MedSchedule, Settings } from './types'
+import { DEFAULT_SETTINGS, DEFAULT_WEEKDAYS, LEGACY_MEDS, LEGACY_SETTINGS, SETTINGS_VERSION } from './fields'
 
 const hasValues = (o?: object) => !!o && Object.values(o).some((v) => v !== undefined)
 
@@ -68,19 +69,50 @@ function normalizeMeds(stored: unknown): MedSchedule[] {
     if (typeof m.id !== 'string' || !m.id || seen.has(m.id)) return []
     seen.add(m.id)
     const med = m as unknown as Partial<MedSchedule>
+    const doseChanges = normalizeDoseChanges(med.doseChanges, m.pastDoses)
     return [
       {
         id: m.id,
         name: typeof med.name === 'string' ? med.name : m.id,
         dose: typeof med.dose === 'string' ? med.dose : '',
+        ...(doseChanges.length ? { doseChanges } : {}),
         enabled: med.enabled !== false,
-        type: med.type === 'cyclic' ? 'cyclic' : 'daily',
+        type: med.type === 'cyclic' || med.type === 'weekly' ? med.type : 'daily',
         startDate: typeof med.startDate === 'string' ? med.startDate : '2026-01-01',
         daysOn: typeof med.daysOn === 'number' ? med.daysOn : 14,
         daysOff: typeof med.daysOff === 'number' ? med.daysOff : 14,
+        weekdays: normalizeWeekdays(med.weekdays),
       },
     ]
   })
+}
+
+function normalizeWeekdays(stored: unknown): number[] {
+  const days = Array.isArray(stored) ? stored.filter((d): d is number => Number.isInteger(d) && d >= 1 && d <= 7) : []
+  return days.length ? [...new Set(days)].sort() : DEFAULT_WEEKDAYS
+}
+
+/**
+ * Valid changes only, oldest first, one per date. Also reads `pastDoses` ({ dose, until }: the dose up to and including
+ * `until`), the format of an unreleased development version.
+ */
+function normalizeDoseChanges(stored: unknown, legacy: unknown): DoseChangeRecord[] {
+  const byDate = new Map<string, DoseChangeRecord>()
+  if (Array.isArray(legacy)) {
+    for (const p of legacy.filter(isObject)) {
+      if (typeof p.dose === 'string' && typeof p.until === 'string' && isValidISO(p.until)) {
+        const date = addDays(p.until, 1)
+        byDate.set(date, { date, previous: p.dose })
+      }
+    }
+  }
+  if (Array.isArray(stored)) {
+    for (const c of stored.filter(isObject)) {
+      if (typeof c.previous !== 'string' || typeof c.date !== 'string' || !isValidISO(c.date)) continue
+      byDate.set(c.date, { date: c.date, previous: c.previous, ...(typeof c.note === 'string' && c.note.trim() ? { note: c.note } : {}) })
+    }
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))
 }
 
 /**

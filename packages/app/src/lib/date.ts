@@ -29,6 +29,9 @@ export function diffDays(a: ISODate, b: ISODate): number {
   return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86_400_000)
 }
 
+/** 1 = Monday … 7 = Sunday */
+export const isoWeekday = (iso: ISODate) => ((fromISO(iso).getDay() + 6) % 7) + 1
+
 export function isValidISO(iso: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(iso) && toISO(fromISO(iso)) === iso
 }
@@ -44,6 +47,8 @@ const fmt = (opts: Intl.DateTimeFormatOptions) => {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 export const formatWeekday = (iso: ISODate) => cap(fmt({ weekday: 'long' }).format(fromISO(iso)))
+/** The weekday as written within a sentence: "Thursday", "donderdag". */
+export const weekdayName = (iso: ISODate) => fmt({ weekday: 'long' }).format(fromISO(iso))
 export const formatWeekdayShort = (iso: ISODate) => fmt({ weekday: 'short' }).format(fromISO(iso)).replace('.', '')
 export const formatDayMonth = (iso: ISODate) => fmt({ day: 'numeric', month: 'long' }).format(fromISO(iso))
 export const formatDayMonthShort = (iso: ISODate) => fmt({ day: 'numeric', month: 'short' }).format(fromISO(iso)).replace('.', '')
@@ -56,6 +61,9 @@ export const formatDateTime = (at: number | Date) =>
 /** Number with the decimal separator of the current language. */
 export const formatNumber = (n: number, decimals = 1) =>
   new Intl.NumberFormat(locale(), { minimumFractionDigits: 0, maximumFractionDigits: decimals }).format(n)
+
+/** An average, always with one decimal: "2,5", "4,0". */
+export const formatAverage = (n: number) => new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n)
 
 export function relativeDayLabel(iso: ISODate, ref: ISODate = today()): string | undefined {
   const d = diffDays(ref, iso)

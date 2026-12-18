@@ -40,15 +40,18 @@ export const phaseInfo = (phase: Phase) => ({ color: PHASE_COLORS[phase], ...i18
 export const MED_PRESETS = ['estradiol', 'progesteron', 'testosteron'] as const
 export type MedPreset = (typeof MED_PRESETS)[number]
 
+/** Days of a new weekly schedule: Monday and Thursday, the usual days for a twice-weekly patch. */
+export const DEFAULT_WEEKDAYS = [1, 4]
+
 export function newMed(id: string, name: string, today: string, dose = ''): MedSchedule {
-  return { id, name, dose, enabled: true, type: 'daily', startDate: today, daysOn: 14, daysOff: 14 }
+  return { id, name, dose, enabled: true, type: 'daily', startDate: today, daysOn: 14, daysOff: 14, weekdays: DEFAULT_WEEKDAYS }
 }
 
 /** The medication of the first version, which was set up for a single user. Only used to migrate her settings. */
 export const LEGACY_MEDS: MedSchedule[] = [
-  { id: 'progesteron', name: 'Progesteron', dose: '100 mg', enabled: true, type: 'cyclic', startDate: '2026-11-21', daysOn: 14, daysOff: 14 },
-  { id: 'lenzetto', name: 'Lenzetto', dose: '2 sprays', enabled: true, type: 'daily', startDate: '2026-01-01', daysOn: 14, daysOff: 14 },
-  { id: 'testosteron', name: 'Testosteron', dose: '1 pompje (1% zalf)', enabled: true, type: 'daily', startDate: '2026-01-01', daysOn: 14, daysOff: 14 },
+  { id: 'progesteron', name: 'Progesteron', dose: '100 mg', enabled: true, type: 'cyclic', startDate: '2026-11-21', daysOn: 14, daysOff: 14, weekdays: DEFAULT_WEEKDAYS },
+  { id: 'lenzetto', name: 'Lenzetto', dose: '2 sprays', enabled: true, type: 'daily', startDate: '2026-01-01', daysOn: 14, daysOff: 14, weekdays: DEFAULT_WEEKDAYS },
+  { id: 'testosteron', name: 'Testosteron', dose: '1 pompje (1% zalf)', enabled: true, type: 'daily', startDate: '2026-01-01', daysOn: 14, daysOff: 14, weekdays: DEFAULT_WEEKDAYS },
 ]
 
 export const SETTINGS_VERSION = 2

@@ -9,7 +9,7 @@ import { Button, Card, cx, Switch, useToast } from '../components/ui'
 import { addDays, diffDays, formatDayMonth, formatDayMonthYear, formatWeekday, relativeDayLabel } from '../lib/date'
 import { BLEEDING_OPTIONS, bleedingLabel, isBleeding, SCORE_COLORS, SCORE_IDS, scoreLabel, scoreWords, SYMPTOM_COLORS } from '../lib/fields'
 import { symptomLabel } from '../lib/symptoms'
-import { medStatus, medTaken } from '../lib/meds'
+import { doseOn, medStatus, medTaken } from '../lib/meds'
 import { dayPath, navigate } from '../lib/route'
 import { useStore } from '../lib/store'
 import { useBackup } from '../lib/useBackup'
@@ -244,7 +244,7 @@ function MedsCard({ date, entry, update }: { date: ISODate; entry?: DayEntry; up
                 {taken && <Check size={14} strokeWidth={3} />}
               </span>
               <span className="w-full truncate text-sm font-semibold">{m.name}</span>
-              <span className="line-clamp-2 w-full text-[11px] leading-snug text-muted">{status.hint ?? m.dose}</span>
+              <span className="line-clamp-2 w-full text-[11px] leading-snug text-muted">{status.hint ?? doseOn(m, date)}</span>
               {deviates && <span className="mt-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">{taken ? t('meds.extra') : t('meds.skipped')}</span>}
             </button>
           )

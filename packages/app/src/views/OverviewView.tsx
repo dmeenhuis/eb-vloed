@@ -1,3 +1,4 @@
+import { Pill } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CycleBar } from '../components/CycleCard'
@@ -5,9 +6,10 @@ import { CycleCompareChart, TrendChart, type CycleSeries } from '../components/C
 import { Heatmap } from '../components/Heatmap'
 import { Card, cx } from '../components/ui'
 import { i18n } from '../i18n'
-import { addDays, diffDays, formatDayMonth, formatDayMonthShort, formatNumber } from '../lib/date'
+import { addDays, diffDays, formatAverage, formatDayMonth, formatDayMonthShort, formatNumber } from '../lib/date'
 import { isBleeding } from '../lib/fields'
-import { dateRange, getMetrics } from '../lib/metrics'
+import { doseChanges, type DoseChange } from '../lib/meds'
+import { compareAround, dateRange, getMetrics, type Metric } from '../lib/metrics'
 import { useStore } from '../lib/store'
 import type { DayEntry } from '../lib/types'
 import { formatWeight, formatWeightDelta } from '../lib/weight'
@@ -32,6 +34,10 @@ export function OverviewView() {
     const from = range ? addDays(today, -(range - 1)) : firstDate < today ? firstDate : addDays(today, -29)
     return dateRange(from, today)
   }, [range, firstDate, today])
+  const changesInRange = useMemo(
+    () => doseChanges(settings.meds).filter((c) => c.date >= trendDates[0] && c.date <= trendDates.at(-1)!),
+    [settings.meds, trendDates],
+  )
   const heatDates = useMemo(() => dateRange(firstDate < addDays(today, -27) ? firstDate : addDays(today, -27), today), [firstDate, today])
 
   const series: CycleSeries[] = useMemo(
@@ -114,11 +120,19 @@ export function OverviewView() {
             ))}
           </div>
         </div>
-        <TrendChart dates={trendDates} metric={metric} entries={entries} infoFor={cycle.infoFor} />
+        <TrendChart dates={trendDates} metric={metric} entries={entries} infoFor={cycle.infoFor} markers={changesInRange.map((c) => c.date)} />
         <p className="mt-1 text-xs text-muted">
           {metric.kind === 'weight' ? weightSummary(trendDates, entries) : metric.kind === 'score' ? t('overview.scoreLegend') : t('overview.symptomLegend')}{' '}
           {trackCycle ? t('overview.backgroundLegend') : t('overview.backgroundLegendNoCycle')}
+          {changesInRange.length > 0 && ` ${t('overview.doseLegend')}`}
         </p>
+        {changesInRange.length > 0 && (
+          <ul className="mt-3 space-y-2.5 text-xs">
+            {changesInRange.map((c) => (
+              <DoseChangeItem key={`${c.medId}-${c.date}`} change={c} metric={metric} />
+            ))}
+          </ul>
+        )}
       </Card>
 
       {series.length > 0 && (
@@ -159,6 +173,30 @@ export function OverviewView() {
         </Card>
       )}
     </div>
+  )
+}
+
+/** A dose change with its note and the average of the selected metric before and after it. */
+function DoseChangeItem({ change, metric }: { change: DoseChange; metric: Metric }) {
+  const { t } = useTranslation()
+  const { entries, today } = useStore()
+  const { before, after, enough } = compareAround(metric, entries, change.date, today)
+  const value = (v: number) => (metric.kind === 'weight' ? `${formatWeight(v)} kg` : formatAverage(v))
+  return (
+    <li className="flex items-start gap-2">
+      <Pill size={13} className="mt-px shrink-0 text-muted" />
+      <span className="min-w-0">
+        <span className="block">
+          <b>{formatDayMonthShort(change.date)}</b> · {t('overview.doseChange', { name: change.name, from: change.from || '–', to: change.to || '–' })}
+        </span>
+        {change.note && <span className="block text-muted italic">{change.note}</span>}
+        <span className="block text-muted">
+          {enough
+            ? t('overview.compare', { metric: metric.label, before: value(before.avg!), after: value(after.avg!), daysBefore: before.days, daysAfter: after.days })
+            : t('overview.compareTooLittle', { metric: metric.label })}
+        </span>
+      </span>
+    </li>
   )
 }
 

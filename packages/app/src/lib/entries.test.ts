@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { normalizeSettings } from './entries'
 import { DEFAULT_SETTINGS, LEGACY_MEDS, SETTINGS_VERSION } from './fields'
 import { LEGACY_SYMPTOMS } from './symptoms'
-import type { Settings } from './types'
+import type { MedSchedule, Settings } from './types'
 
 const dose = (s: Settings, id: string) => s.meds.find((m) => m.id === id)?.dose
 
@@ -96,11 +96,21 @@ describe('normalizeSettings: current version', () => {
       ...DEFAULT_SETTINGS,
       onboarded: true,
       meds: [
-        { id: 'lenzetto', name: 'Estradiol', dose: 'Lenzetto, 2 sprays', enabled: true, type: 'daily', startDate: '2026-01-01', daysOn: 14, daysOff: 14 },
-        { id: 'med-tibolon', name: 'Tibolon', dose: '2,5 mg', enabled: true, type: 'daily', startDate: '2026-12-01', daysOn: 14, daysOff: 14 },
+        { id: 'lenzetto', name: 'Estradiol', dose: 'Lenzetto, 2 sprays', enabled: true, type: 'daily', startDate: '2026-01-01', daysOn: 14, daysOff: 14, weekdays: [1, 4] },
+        { id: 'med-tibolon', name: 'Tibolon', dose: '2,5 mg', enabled: true, type: 'daily', startDate: '2026-12-01', daysOn: 14, daysOff: 14, weekdays: [1, 4] },
+        { id: 'med-estradot', name: 'Estradot', dose: '50 µg', enabled: true, type: 'weekly', startDate: '2026-12-01', daysOn: 14, daysOff: 14, weekdays: [2, 5] },
       ],
     }
     expect(normalizeSettings(stored, true).meds).toEqual(stored.meds)
+  })
+
+  it('gives medication without (valid) weekdays the default days', () => {
+    const meds = [
+      { id: 'a', name: 'A', dose: '', enabled: true, type: 'weekly', startDate: '2026-12-01', daysOn: 14, daysOff: 14 },
+      { id: 'b', name: 'B', dose: '', enabled: true, type: 'weekly', startDate: '2026-12-01', daysOn: 14, daysOff: 14, weekdays: [] },
+      { id: 'c', name: 'C', dose: '', enabled: true, type: 'weekly', startDate: '2026-12-01', daysOn: 14, daysOff: 14, weekdays: [7, 3, 3, 9, 'x'] },
+    ] as unknown as MedSchedule[]
+    expect(normalizeSettings({ ...DEFAULT_SETTINGS, meds }, true).meds.map((m) => m.weekdays)).toEqual([[1, 4], [1, 4], [3, 7]])
   })
 
   it('round-trips without changes', () => {
@@ -112,6 +122,26 @@ describe('normalizeSettings: current version', () => {
     const s = normalizeSettings({ ...DEFAULT_SETTINGS, language: undefined }, false)
     expect(s.onboarded).toBe(false)
     expect(s.language).toBeUndefined()
+  })
+
+  it('keeps the dose changes: valid items only, oldest first, one per date', () => {
+    const med = (doseChanges: unknown, pastDoses?: unknown) =>
+      normalizeSettings({ ...DEFAULT_SETTINGS, meds: [{ ...LEGACY_MEDS[1], dose: '4 sprays', doseChanges, pastDoses }] } as unknown as Settings).meds[0]
+    const changes = [
+      { date: '2026-12-12', previous: '3 sprays', note: 'Advies arts' },
+      { date: '2026-12-01', previous: '2 sprays', note: '  ' },
+      { date: 'not a date', previous: 'x' },
+      { date: '2026-12-05' },
+      { date: '2026-12-12', previous: '3 sprays (fixed)' },
+    ]
+    expect(med(changes).doseChanges).toEqual([
+      { date: '2026-12-01', previous: '2 sprays' },
+      { date: '2026-12-12', previous: '3 sprays (fixed)' },
+    ])
+    expect(med('nonsense')).not.toHaveProperty('doseChanges')
+    // The format of an unreleased development version.
+    expect(med(undefined, [{ dose: '2 sprays', until: '2026-11-30' }]).doseChanges).toEqual([{ date: '2026-12-01', previous: '2 sprays' }])
+    expect(med(undefined, [{ dose: '2 sprays', until: '2026-11-30' }])).not.toHaveProperty('pastDoses')
   })
 
   it('drops invalid medication and duplicate ids', () => {

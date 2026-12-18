@@ -68,22 +68,35 @@ export function Button({
 }
 
 let modalCounter = 0
+/** Ids of the open modals, the top one last. */
+const openModals: number[] = []
 
 /**
- * Lets the Android back button / back gesture close an open modal: opening pushes a history entry, going back pops it.
- * Closing in any other way removes the entry again, unless it was already replaced (e.g. by navigating to another day).
+ * While a modal is open: the Android back button / back gesture and Escape close it (only the top one when modals are
+ * stacked), and the page behind it doesn't scroll. Opening pushes a history entry, going back pops it; closing in any
+ * other way removes the entry again, unless it was already replaced (e.g. by navigating to another day).
+ * Runs once per opening (onClose may change on every render).
  */
-function useCloseOnBack(open: boolean, onClose: () => void) {
+function useModalBehaviour(open: boolean, onClose: () => void) {
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   useEffect(() => {
     if (!open) return
     const id = ++modalCounter
+    openModals.push(id)
     history.pushState({ modal: id }, '')
-    const onPop = () => onCloseRef.current()
+    const isTop = () => openModals.at(-1) === id
+    // Back went past this modal's own history entry (not just past the one of a modal on top of it).
+    const onPop = () => history.state?.modal !== id && onCloseRef.current()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && isTop() && onCloseRef.current()
     window.addEventListener('popstate', onPop)
+    window.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
     return () => {
       window.removeEventListener('popstate', onPop)
+      window.removeEventListener('keydown', onKey)
+      openModals.splice(openModals.indexOf(id), 1)
+      if (!openModals.length) document.body.style.overflow = ''
       if (history.state?.modal === id) history.back()
     }
   }, [open])
@@ -205,18 +218,8 @@ export function Modal({
   const header = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const backdrop = useRef<HTMLDivElement>(null)
-  useCloseOnBack(open, onClose)
+  useModalBehaviour(open, onClose)
   useDragToClose(open, onClose, { sheet, header, body, backdrop })
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
-    }
-  }, [open, onClose])
 
   if (!open) return null
   const safeBottom = 'pb-[max(1.25rem,env(safe-area-inset-bottom))]'
